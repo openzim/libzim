@@ -23,6 +23,7 @@
 
 #include "compression.h"
 #include "istreamreader.h"
+#include <zim/error.h>
 #include <cstddef>
 
 namespace zim
@@ -89,11 +90,16 @@ private: // functions
     m_decoderState.avail_out = nbytes.v;
     while ( m_decoderState.avail_out != 0 )
     {
-      // We don't car of the return code of decodeMoreBytes.
-      // We feed (or stop feeding) the decoder based on what
-      // we need to decode and the `avail_in`.
-      // If there is a error somehow, a exception will be thrown.
+      const auto prev_avail_out = m_decoderState.avail_out;
+      const auto prev_avail_in = m_decoderState.avail_in;
+      const auto prev_input_left = m_inputBytesLeft.v;
       decodeMoreBytes();
+      if ( m_decoderState.avail_out == prev_avail_out &&
+           m_decoderState.avail_in == prev_avail_in &&
+           m_inputBytesLeft.v == prev_input_left )
+      {
+        throw ZimFileFormatError("Unexpected end of compressed stream");
+      }
     }
   }
 
