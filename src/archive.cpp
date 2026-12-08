@@ -544,7 +544,11 @@ namespace zim
     // See `Archive::findByPath` for the rational.
     auto ns = m_impl->hasNewNamespaceScheme() ? 'C' : 'A';
     auto begin_idx = m_impl->findxByTitle(ns, title).second;
-    title.back()++;
+    if (title.empty()) {
+      ns++;
+    } else {
+      title.back()++;
+    }
     auto end_idx = m_impl->findxByTitle(ns, title).second;
     return Archive::EntryRange<EntryOrder::titleOrder>(m_impl, begin_idx.v, end_idx.v);
   }
