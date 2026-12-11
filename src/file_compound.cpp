@@ -21,6 +21,7 @@
 #include "file_compound.h"
 
 #include <errno.h>
+#include <algorithm>
 #include <stdexcept>
 #include <string.h>
 #include <sys/stat.h>
@@ -43,12 +44,22 @@ bool endsWith(const std::string& str, const std::string& suffix)
   return n > suffix.size() && str.substr(n-suffix.size()) == suffix;
 }
 
+typedef std::pair<Range, FilePart*> RangeAndPart;
+
+struct ComparePartRanges
+{
+  bool operator()(const RangeAndPart& lhs, const RangeAndPart& rhs) const
+  {
+    return lhs.first.min < rhs.first.min && lhs.first.max <= rhs.first.min;
+  }
+};
+
 } // unnamed namespace
 
 void FileCompound::addPart(FilePart* fpart)
 {
   const Range newRange(offset_t(_fsize.v), offset_t((_fsize+fpart->size()).v));
-  _impl.emplace(newRange, fpart);
+  _impl.push_back({newRange, fpart});
   _fsize += fpart->size();
 }
 
@@ -137,7 +148,8 @@ FileCompound::~FileCompound() {
 }
 
 FileCompound::PartIterator FileCompound::locate(offset_t offset) const {
-  const PartIterator partIt = _impl.lower_bound(Range(offset, offset));
+  const RangeAndPart q{Range(offset, offset), nullptr};
+  const auto partIt = std::lower_bound(begin(), end(), q, ComparePartRanges());
   ASSERT(partIt != end(), ==, true);
   return partIt;
 }

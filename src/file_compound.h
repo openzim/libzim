@@ -43,16 +43,9 @@ struct Range {
   const offset_t max;
 };
 
-struct less_range
-{
-  bool operator()(const Range& lhs, const Range& rhs) const {
-    return lhs.min < rhs.min && lhs.max <= rhs.min;
-  }
-};
-
 class LIBZIM_PRIVATE_API FileCompound
 {
-    typedef std::map<Range, FilePart*, less_range> ImplType;
+    typedef std::vector<std::pair<Range, FilePart*>> ImplType;
 
   public: // types
     typedef ImplType::const_iterator PartIterator;
