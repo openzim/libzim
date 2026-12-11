@@ -124,7 +124,6 @@ namespace zim
       bool hasNewNamespaceScheme() const { return header.useNewNamespaceScheme(); }
       bool hasFrontArticlesIndex() const { return m_hasFrontArticlesIndex; }
 
-      FileCompound::PartRange getFileParts(offset_t offset, zsize_t size) const;
       std::shared_ptr<const Dirent> getDirent(entry_index_t idx) const;
       std::shared_ptr<const Dirent> getDirentByTitle(title_index_t idx) const;
       entry_index_t getIndexByTitle(title_index_t idx) const;

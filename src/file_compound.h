@@ -55,7 +55,6 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
 
   public: // types
     typedef const_iterator PartIterator;
-    typedef std::pair<PartIterator, PartIterator> PartRange;
     enum class MultiPartToken { Multi };
 
   public: // functions
@@ -83,19 +82,6 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
       const PartIterator partIt = lower_bound(Range(offset, offset));
       ASSERT(partIt != end(), ==, true);
       return partIt;
-    }
-
-    PartRange locate(offset_t offset, zsize_t size) const {
-      const Range queryRange(offset, offset+size);
-      // equal_range expects comparator to satisfy the `Compare` requirement.
-      // (ie `comp(a, b) == !comp(b, a)`) which is not the case for `less_range`
-      // If not satisfy, this is UB.
-      // Even if UB, stdlib's equal_range behaves "correctly".
-      // But libc++ (used in Apple, Android, ..) is not.
-      // In all case, we are triggering a UB and it is to us to not call equal_range.
-      // So let's use lower_bound and upper_bound which doesn't need such requirement.
-      // See https://stackoverflow.com/questions/67042750/should-setequal-range-return-pair-setlower-bound-setupper-bound
-      return {lower_bound(queryRange), upper_bound(queryRange)};
     }
 
   private: // functions

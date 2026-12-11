@@ -102,10 +102,12 @@ char MultiPartFileReader::readImpl(offset_t offset) const {
 
 void MultiPartFileReader::readImpl(char* dest, offset_t offset, zsize_t size) const {
   offset += _offset;
-  auto found_range = source->locate(offset, size);
-  for(auto current = found_range.first; current!=found_range.second; current++){
-    auto part = current->second;
-    Range partRange = current->first;
+  const auto partEnd = source->end();
+  for (auto partIt = source->locate(offset);
+       partIt != partEnd && size.v > 0;
+       ++partIt ) {
+    const auto part = partIt->second;
+    const Range partRange = partIt->first;
     offset_t logical_local_offset = offset - partRange.min;
     ASSERT(size.v, >, 0U);
     zsize_t size_to_get = zsize_t(std::min(size.v, part->size().v-logical_local_offset.v));
@@ -208,16 +210,18 @@ const Buffer BaseFileReader::get_buffer(offset_t offset, zsize_t size) const {
 
 const Buffer MultiPartFileReader::get_mmap_buffer(offset_t offset, zsize_t size) const {
 #ifdef ENABLE_USE_MMAP
-  auto found_range = source->locate(_offset + offset, size);
-  auto first_part_containing_it = found_range.first;
-  if (++first_part_containing_it != found_range.second) {
+  const auto full_offset = _offset + offset;
+  const auto partIt = source->locate(full_offset);
+  if ( partIt == source->end() ) {
     throw MMapException();
   }
-
-  // The range is in only one part
-  auto range = found_range.first->first;
-  auto part = found_range.first->second;
-  auto logical_local_offset = offset + _offset - range.min;
+  const auto range = partIt->first;
+  if ( full_offset.v + size.v > range.max.v ) {
+    // The range spans more than one part
+    throw MMapException();
+  }
+  const FilePart* const part = partIt->second;
+  auto logical_local_offset = full_offset - range.min;
   ASSERT(size, <=, part->size());
   int fd = part->fhandle().getNativeHandle();
   auto physical_local_offset = logical_local_offset + part->offset();

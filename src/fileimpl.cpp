@@ -419,12 +419,6 @@ private: // data
     return m_byTitleDirentLookup->find(ns, title);
   }
 
-  FileCompound::PartRange
-  FileImpl::getFileParts(offset_t offset, zsize_t size) const
-  {
-    return zimFile->locate(offset, size);
-  }
-
   std::shared_ptr<const Dirent> FileImpl::getDirent(entry_index_t idx) const
   {
     return mp_pathDirentAccessor->getDirent(idx);
@@ -830,14 +824,16 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
 
     auto full_offset = getBlobOffset(clusterIdx, blobIdx);
 
-    auto part_its = getFileParts(full_offset, zsize_t(cluster->getBlobSize(blobIdx)));
-    auto first_part = part_its.first;
-    if (++part_its.first != part_its.second) {
+    const auto partIt = zimFile->locate(full_offset);
+    assert( partIt != zimFile->end() );
+
+    const auto range = partIt->first;
+    const zsize_t blob_size(cluster->getBlobSize(blobIdx));
+    if ( full_offset.v + blob_size.v > range.max.v ) {
      // The content is split on two parts. We cannot have direct access
       return ItemDataDirectAccessInfo();
     }
-    auto range = first_part->first;
-    auto part = first_part->second;
+    auto part = partIt->second;
     const offset_type logical_local_offset(full_offset - range.min);
     const auto physical_local_offset = logical_local_offset + part->offset().v;
     return ItemDataDirectAccessInfo(part->filename(), physical_local_offset);
