@@ -118,8 +118,6 @@ namespace zim
 #endif
       ~FileImpl();
 
-      time_t getMTime() const;
-
       const std::string& getFilename() const   { return zimFile->filename(); }
       const Fileheader& getFileheader() const  { return header; }
       zsize_t getFilesize() const;

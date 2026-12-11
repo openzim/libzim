@@ -644,10 +644,6 @@ private: // data
     return true;
   }
 
-  time_t FileImpl::getMTime() const {
-    return zimFile->getMTime();
-  }
-
   zim::zsize_t FileImpl::getFilesize() const {
     return zimReader->size();
   }

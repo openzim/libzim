@@ -76,7 +76,6 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
 
     const std::string& filename() const { return _filename; }
     zsize_t fsize() const { return _fsize; };
-    time_t getMTime() const;
     bool fail() const { return empty(); };
     bool is_multiPart() const { return size() > 1; };
 
@@ -105,7 +104,6 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
   private: // data
     std::string _filename;
     zsize_t _fsize;
-    mutable time_t mtime;
 };
 
 

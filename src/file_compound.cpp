@@ -136,26 +136,4 @@ FileCompound::~FileCompound() {
   }
 }
 
-time_t FileCompound::getMTime() const {
-  if (mtime || empty())
-    return mtime;
-
-  const char* fname = begin()->second->filename().c_str();
-
-  #if defined(HAVE_STAT64) && ! defined(__APPLE__)
-    struct stat64 st;
-    int ret = ::stat64(fname, &st);
-  #else
-    struct stat st;
-    int ret = ::stat(fname, &st);
-  #endif
-  if (ret != 0)
-    throw std::runtime_error(Formatter() << "stat failed with errno " << errno
-                                          << " : " << strerror(errno));
-
-  mtime = st.st_mtime;
-
-  return mtime;
-}
-
 } // zim
