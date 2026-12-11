@@ -815,11 +815,11 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     mp_pathDirentAccessor->setMaxCacheSize(nbDirents);
   }
 
-  ItemDataDirectAccessInfo FileImpl::getDirectAccessInformation(cluster_index_t clusterIdx, blob_index_t blobIdx) const
+  ArchiveDataFragmentRef FileImpl::getArchiveDataFragmentRef(cluster_index_t clusterIdx, blob_index_t blobIdx) const
   {
     auto cluster = getCluster(clusterIdx);
     if (cluster->isCompressed()) {
-      return ItemDataDirectAccessInfo();
+      return {};
     }
 
     auto full_offset = getBlobOffset(clusterIdx, blobIdx);
@@ -831,10 +831,22 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     const zsize_t blob_size(cluster->getBlobSize(blobIdx));
     if ( full_offset.v + blob_size.v > range.max.v ) {
      // The content is split on two parts. We cannot have direct access
-      return ItemDataDirectAccessInfo();
+      return {};
     }
-    auto part = partIt->second;
     const offset_type logical_local_offset(full_offset - range.min);
+    const int32_t part_index = partIt - zimFile->begin();
+    return {part_index, logical_local_offset, blob_size.v};
+  }
+
+  ItemDataDirectAccessInfo FileImpl::getDirectAccessInformation(cluster_index_t clusterIdx, blob_index_t blobIdx) const
+  {
+    const auto adfr = getArchiveDataFragmentRef(clusterIdx, blobIdx);
+    if ( adfr.partIndex < 0 ) {
+      return ItemDataDirectAccessInfo{};
+    }
+    const auto partIt = zimFile->begin() + adfr.partIndex;
+    const FilePart* const part = partIt->second;
+    const offset_type logical_local_offset = adfr.offset;
     const auto physical_local_offset = logical_local_offset + part->offset().v;
     return ItemDataDirectAccessInfo(part->filename(), physical_local_offset);
   }

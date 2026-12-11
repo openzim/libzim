@@ -145,6 +145,41 @@ namespace zim
       fd(fd), offset(offset), size(size) {}
   };
 
+
+  /**
+   * Reference to a piece of data within a possibly multi-part ZIM archive
+   *
+   * ArchiveDataFragmentRef is used to refer to a continuous data range within
+   * a ZIM archive. In case of a multi-part ZIM archive that range has to be
+   * fully contained in a single part.
+   */
+  struct ArchiveDataFragmentRef
+  {
+    /**
+     * Base-0 index of the part of a multi-part ZIM archive to which
+     * the data range belongs. A negative value signals an invalid
+     * ArchiveDataFragmentRef object.
+     *
+     */
+    int32_t partIndex = -1;
+
+    /**
+     * Offset relative to the beginning of the ZIM archive part specified
+     * by partIndex.
+     *
+     * Note, that if the part itself is embedded within some other container
+     * (like in case of FdInput), the offset of the part within that container
+     * is not included in the value of this data member.
+     */
+    offset_type offset = 0;
+
+    /**
+     * Size of the data fragment
+     */
+    size_type size = 0;
+  };
+
+
   enum class Compression
   {
     None = 1,
