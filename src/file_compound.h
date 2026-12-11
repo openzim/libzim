@@ -78,11 +78,7 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
     bool fail() const { return empty(); };
     bool is_multiPart() const { return size() > 1; };
 
-    PartIterator locate(offset_t offset) const {
-      const PartIterator partIt = lower_bound(Range(offset, offset));
-      ASSERT(partIt != end(), ==, true);
-      return partIt;
-    }
+    PartIterator locate(offset_t offset) const;
 
   private: // functions
     void addPart(FilePart* fpart);

@@ -136,4 +136,10 @@ FileCompound::~FileCompound() {
   }
 }
 
+FileCompound::PartIterator FileCompound::locate(offset_t offset) const {
+  const PartIterator partIt = lower_bound(Range(offset, offset));
+  ASSERT(partIt != end(), ==, true);
+  return partIt;
+}
+
 } // zim
