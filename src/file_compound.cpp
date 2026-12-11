@@ -48,7 +48,7 @@ bool endsWith(const std::string& str, const std::string& suffix)
 void FileCompound::addPart(FilePart* fpart)
 {
   const Range newRange(offset_t(_fsize.v), offset_t((_fsize+fpart->size()).v));
-  emplace(newRange, fpart);
+  _impl.emplace(newRange, fpart);
   _fsize += fpart->size();
 }
 
@@ -65,7 +65,7 @@ std::shared_ptr<FileCompound> FileCompound::openSinglePieceOrSplitZimFile(const 
     fileCompound = std::make_shared<FileCompound>(filename, FileCompound::MultiPartToken::Multi);
   }
 
-  if (fileCompound->empty()) {
+  if (fileCompound->fail()) {
     // We haven't found any part
     throw std::runtime_error(Formatter() << "Error opening "
                              << (multi_parts_asked ? "as a split " : "")
@@ -137,7 +137,7 @@ FileCompound::~FileCompound() {
 }
 
 FileCompound::PartIterator FileCompound::locate(offset_t offset) const {
-  const PartIterator partIt = lower_bound(Range(offset, offset));
+  const PartIterator partIt = _impl.lower_bound(Range(offset, offset));
   ASSERT(partIt != end(), ==, true);
   return partIt;
 }

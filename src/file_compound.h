@@ -50,11 +50,12 @@ struct less_range
   }
 };
 
-class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_range> {
+class LIBZIM_PRIVATE_API FileCompound
+{
     typedef std::map<Range, FilePart*, less_range> ImplType;
 
   public: // types
-    typedef const_iterator PartIterator;
+    typedef ImplType::const_iterator PartIterator;
     enum class MultiPartToken { Multi };
 
   public: // functions
@@ -70,13 +71,13 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
 
     ~FileCompound();
 
-    using ImplType::begin;
-    using ImplType::end;
+    PartIterator begin() const { return _impl.begin(); }
+    PartIterator end() const   { return _impl.end(); }
 
     const std::string& filename() const { return _filename; }
     zsize_t fsize() const { return _fsize; };
-    bool fail() const { return empty(); };
-    bool is_multiPart() const { return size() > 1; };
+    bool fail() const { return _impl.empty(); };
+    bool is_multiPart() const { return _impl.size() > 1; };
 
     PartIterator locate(offset_t offset) const;
 
@@ -86,6 +87,7 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
   private: // data
     std::string _filename;
     zsize_t _fsize;
+    ImplType _impl;
 };
 
 
