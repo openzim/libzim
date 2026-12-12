@@ -317,35 +317,6 @@ std::string zim::removeAccents(const std::string& text)
   return unaccentedText;
 }
 
-bool zim::getDbFromAccessInfo(zim::ItemDataDirectAccessInfo accessInfo, Xapian::Database& database) {
-  zim::DEFAULTFS::FD databasefd;
-  try {
-      databasefd = zim::DEFAULTFS::openFile(accessInfo.filename);
-  } catch (...) {
-      std::cerr << "Impossible to open " << accessInfo.filename << std::endl;
-      std::cerr << strerror(errno) << std::endl;
-      return false;
-  }
-  if (!databasefd.seek(zim::offset_t(accessInfo.offset))) {
-      std::cerr << "Something went wrong seeking databasedb "
-                << accessInfo.filename << std::endl;
-      std::cerr << "dbOffest = " << accessInfo.offset << std::endl;
-      return false;
-  }
-
-  try {
-      database = Xapian::Database(databasefd.release());
-  } catch( Xapian::DatabaseError& e) {
-      std::cerr << "Something went wrong opening xapian database for zimfile "
-                << accessInfo.filename << std::endl;
-      std::cerr << "dbOffest = " << accessInfo.offset << std::endl;
-      std::cerr << "error = " << e.get_msg() << std::endl;
-      return false;
-  }
-
-  return true;
-}
-
 void zim::setICUDataDirectory(const std::string& path)
 {
   u_setDataDirectory(path.c_str());

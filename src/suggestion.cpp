@@ -64,7 +64,7 @@ void SuggestionDataBase::initXapianDb() {
   }
 
   Xapian::Database database;
-  if (!getDbFromAccessInfo(accessInfo, database)) {
+  if (!impl->getXapianDatabase(accessInfo, database)) {
     return;
   }
 
