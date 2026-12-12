@@ -83,6 +83,19 @@ namespace zim
        */
       zim::ItemDataDirectAccessInfo getDirectAccessInformation() const;
 
+      /** Direct access information.
+       *
+       * Some items are stored raw in the ZIM archive. This function provides
+       * a way of accessing the data of such items directly (bypassing libzim).
+       *
+       * @return Location of the item data within the ZIM archive. If the item
+       *         cannot be accessed as a single continuous range of bytes in
+       *         the ZIM archive (either because it is compressed or is not
+       *         fully contained in one part of a multi-part ZIM archive) an
+       *         invalid ArchiveDataFragmentRef object is returned.
+       */
+      zim::ArchiveDataFragmentRef getArchiveDataFragmentRef() const;
+
       entry_index_type getIndex() const   { return Entry::getIndex(); }
 
 #ifdef ZIM_PRIVATE
