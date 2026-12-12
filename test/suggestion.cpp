@@ -27,7 +27,6 @@
 #include <xapian.h>
 
 #include "tools.h"
-#include "../src/tools.h"
 #include "../src/constants.h"
 
 #include "gtest/gtest.h"
@@ -816,6 +815,18 @@ zim::Entry getTitleIndexEntry(const zim::Archive& a)
   return a.getEntryByPathWithNamespace('X', "title/xapian");
 }
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <io.h>
+#undef min
+#undef max
+# define WRITE(fd, buf, size)  (void)_write(fd, buf, size)
+#else
+# define WRITE(fd, buf, size)  (void)write(fd, buf, size)
+#endif
+
 // To secure compatibility of new zim files with older kiwixes, we need to index
 // full path of the entries as data of documents.
 TEST(Suggestion, indexFullPath) {
@@ -832,12 +843,12 @@ TEST(Suggestion, indexFullPath) {
 
   zim::Archive archive(tza.getPath());
   const zim::Entry titleIndexEntry = getTitleIndexEntry(archive);
-  const auto dai = titleIndexEntry.getItem().getDirectAccessInformation();
+  const auto titelDbData = titleIndexEntry.getItem().getData();
 
-  ASSERT_TRUE(dai.isValid());
+  zim::unittests::TempFile titelDbFile("titledb");
+  WRITE(titelDbFile.fd(), titelDbData.data(), titelDbData.size());
 
-  Xapian::Database database;
-  ASSERT_TRUE(zim::getDbFromAccessInfo(dai, database));
+  Xapian::Database database(titelDbFile.path());
   const auto lastdocid = database.get_lastdocid();
   ASSERT_EQ(lastdocid, 7);
 
