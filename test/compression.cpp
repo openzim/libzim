@@ -127,4 +127,14 @@ TEST(CompressionTest, zstdCompressionOutputExactlyFillsTheBuffer) {
   const auto out2 = compressor.get_data(&compressedDataSize2);
 }
 
+TEST(CompressionTest, zstdStateSize) {
+  ZSTD_INFO::stream_t decoderStream;
+  ZSTD_INFO::init_stream_decoder(&decoderStream, nullptr);
+  ASSERT_GT(ZSTD_INFO::state_size(decoderStream), 0u);
+
+  ZSTD_INFO::stream_t encoderStream;
+  ZSTD_INFO::init_stream_encoder(&encoderStream, nullptr);
+  ASSERT_GT(ZSTD_INFO::state_size(encoderStream), 0u);
+}
+
 }  // namespace

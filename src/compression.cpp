@@ -178,8 +178,8 @@ void ZSTD_INFO::stream_end_encode(stream_t* stream)
 
 size_t ZSTD_INFO::state_size(const stream_t& stream) {
   if (stream.decoder_stream) {
-    return ZSTD_sizeof_CStream(stream.encoder_stream);
-  } else {
     return ZSTD_sizeof_DStream(stream.decoder_stream);
+  } else {
+    return ZSTD_sizeof_CStream(stream.encoder_stream);
   }
 }
