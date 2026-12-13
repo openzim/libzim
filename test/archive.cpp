@@ -30,8 +30,11 @@
 
 #include <zim/writer/creator.h>
 
+#include <fstream>
+
 #include "tools.h"
 #include "../src/fs.h"
+#include "../src/endian_tools.h"
 
 #include "gtest/gtest.h"
 
@@ -262,6 +265,27 @@ TEST_F(ZimArchive, openCreatedArchive)
   ASSERT_THROW(archive.getEntryByPath("non/existent/path"), zim::EntryNotFound);
   ASSERT_THROW(archive.getEntryByPath("C/non/existent/path"), zim::EntryNotFound);
   ASSERT_THROW(archive.getEntryByPathWithNamespace('C', "non/existent/path"), zim::EntryNotFound);
+}
+
+TEST_F(ZimArchive, outOfRangeClusterNumberInDirent)
+{
+  TempFile temp("zimfile");
+  zim::writer::Creator creator;
+  creator.startZimCreation(temp.path());
+  creator.addItem(std::make_shared<TestItem>("foo"));
+  creator.finishZimCreation();
+
+  const zim::entry_index_type fooIndex = zim::Archive(temp.path()).getEntryByPath("foo").getIndex();
+
+  std::ifstream in(temp.path(), std::ios::binary);
+  std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const auto pathPtrPos = zim::fromLittleEndian<uint64_t>(&content[32]);
+  const auto direntPos = zim::fromLittleEndian<uint64_t>(&content[pathPtrPos + 8 * fooIndex]);
+  zim::toLittleEndian(uint32_t(0xFFFFFFFF), &content[direntPos + 8]);
+  const auto tmpfile = makeTempFile("bad_cluster_number_zim_file", content);
+
+  const zim::Archive archive(tmpfile->path());
+  ASSERT_THROW(archive.getEntryByClusterOrder(0), zim::ZimFileFormatError);
 }
 
 #if WITH_TEST_DATA
