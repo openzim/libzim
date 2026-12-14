@@ -19,6 +19,10 @@
 
 #include "file_part.h"
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 namespace zim
 {
 
@@ -31,12 +35,15 @@ FilePart::FilePart(const std::string& filename)
 
 #ifndef _WIN32
 FilePart::FilePart(int fd)
-  : FilePart(getFilePathFromFD(fd))
+  : m_filename()
+  , m_fhandle(dup(fd))
+  , m_offset(0)
+  , m_size(m_fhandle.getSize())
 {}
 
 FilePart::FilePart(FdInput fdInput)
-  : m_filename(getFilePathFromFD(fdInput.fd))
-  , m_fhandle(FS::openFile(m_filename))
+  : m_filename()
+  , m_fhandle(dup(fdInput.fd))
   , m_offset(fdInput.offset)
   , m_size(fdInput.size)
 {}
