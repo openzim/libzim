@@ -44,7 +44,7 @@ bool endsWith(const std::string& str, const std::string& suffix)
   return n > suffix.size() && str.substr(n-suffix.size()) == suffix;
 }
 
-typedef std::pair<Range, FilePart*> RangeAndPart;
+typedef FileCompound::RangeAndPart RangeAndPart;
 
 struct ComparePartRanges
 {
@@ -59,7 +59,7 @@ struct ComparePartRanges
 void FileCompound::addPart(FilePart* fpart)
 {
   const Range newRange(offset_t(_fsize.v), offset_t((_fsize+fpart->size()).v));
-  _impl.push_back({newRange, fpart});
+  _impl.push_back({newRange, FilePartPtr(fpart)});
   _fsize += fpart->size();
 }
 
@@ -139,13 +139,6 @@ FileCompound::FileCompound(const std::vector<FdInput>& fds):
   }
 }
 #endif
-
-FileCompound::~FileCompound() {
-  for(auto it=begin(); it!=end(); it++) {
-    auto filepart = it->second;
-    delete filepart;
-  }
-}
 
 FileCompound::PartIterator FileCompound::locate(offset_t offset) const {
   const RangeAndPart q{Range(offset, offset), nullptr};

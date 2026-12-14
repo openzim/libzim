@@ -220,11 +220,11 @@ const Buffer MultiPartFileReader::get_mmap_buffer(offset_t offset, zsize_t size)
     // The range spans more than one part
     throw MMapException();
   }
-  const FilePart* const part = partIt->second;
+  const FilePart& part = *partIt->second;
   auto logical_local_offset = full_offset - range.min;
-  ASSERT(size, <=, part->size());
-  int fd = part->fhandle().getNativeHandle();
-  auto physical_local_offset = logical_local_offset + part->offset();
+  ASSERT(size, <=, part.size());
+  int fd = part.fhandle().getNativeHandle();
+  auto physical_local_offset = logical_local_offset + part.offset();
   return Buffer::makeBuffer(makeMmappedBuffer(fd, physical_local_offset, size), size);
 #else
   return Buffer::makeBuffer(size); // unreachable

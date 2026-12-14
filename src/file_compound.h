@@ -45,7 +45,12 @@ struct Range {
 
 class LIBZIM_PRIVATE_API FileCompound
 {
-    typedef std::vector<std::pair<Range, FilePart*>> ImplType;
+  public:
+    typedef std::shared_ptr<FilePart> FilePartPtr;
+    typedef std::pair<Range, FilePartPtr> RangeAndPart;
+
+  private: // types
+    typedef std::vector<RangeAndPart> ImplType;
 
   public: // types
     typedef ImplType::const_iterator PartIterator;
@@ -64,8 +69,6 @@ class LIBZIM_PRIVATE_API FileCompound
 
     FileCompound(const FileCompound& ) = delete;
     void operator=(const FileCompound& ) = delete;
-
-    ~FileCompound();
 
     PartIterator begin() const { return _impl.begin(); }
     PartIterator end() const   { return _impl.end(); }

@@ -845,10 +845,10 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
       return ItemDataDirectAccessInfo{};
     }
     const auto partIt = zimFile->begin() + adfr.partIndex;
-    const FilePart* const part = partIt->second;
+    const FilePart& part = *partIt->second;
     const offset_type logical_local_offset = adfr.offset;
-    const auto physical_local_offset = logical_local_offset + part->offset().v;
-    return ItemDataDirectAccessInfo(part->filename(), physical_local_offset);
+    const auto physical_local_offset = logical_local_offset + part.offset().v;
+    return ItemDataDirectAccessInfo(part.filename(), physical_local_offset);
   }
 
   Blob FileImpl::getBlob(const Dirent& dirent, offset_t offset) const
