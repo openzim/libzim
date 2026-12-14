@@ -62,6 +62,9 @@ class LIBZIM_PRIVATE_API FileCompound
     explicit FileCompound(const std::vector<FdInput>& fds);
 #endif
 
+    FileCompound(const FileCompound& ) = delete;
+    void operator=(const FileCompound& ) = delete;
+
     ~FileCompound();
 
     PartIterator begin() const { return _impl.begin(); }
