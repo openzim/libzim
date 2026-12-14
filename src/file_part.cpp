@@ -24,9 +24,9 @@ namespace zim
 
 FilePart::FilePart(const std::string& filename)
   : m_filename(filename)
-  , m_fhandle(std::make_shared<FS::FD>(FS::openFile(filename)))
+  , m_fhandle(FS::openFile(filename))
   ,  m_offset(0)
-  ,  m_size(m_fhandle->getSize())
+  ,  m_size(m_fhandle.getSize())
 {}
 
 #ifndef _WIN32
@@ -36,7 +36,7 @@ FilePart::FilePart(int fd)
 
 FilePart::FilePart(FdInput fdInput)
   : m_filename(getFilePathFromFD(fdInput.fd))
-  , m_fhandle(std::make_shared<FS::FD>(FS::openFile(m_filename)))
+  , m_fhandle(FS::openFile(m_filename))
   , m_offset(fdInput.offset)
   , m_size(fdInput.size)
 {}

@@ -34,10 +34,11 @@ namespace zim {
 /** A part of file.
  *
  * `FilePart` references a part(section) of a physical file.
- * Most of the time, `FilePart` will reference the whole file (m_offset==0 and m_size==m_fhandle->getSize())
- * but in some situation, it can reference only a part of the file:
- * We have this case on android where the zim file is split in different part and stored in a "resource" (zip) archive
- * using no-compression.
+ * Most of the time, `FilePart` will reference the whole file (m_offset==0 and
+ * m_size==m_fhandle.getSize()) but in some situation, it can reference only a
+ * part of the file: We have this case on android where the zim file is split
+ * in different part and stored in a "resource" (zip) archive using
+ * no-compression.
  */
 class FilePart {
   typedef DEFAULTFS FS;
@@ -52,7 +53,7 @@ class FilePart {
 
     ~FilePart() = default;
     const std::string& filename() const { return m_filename; };
-    const FS::FD& fhandle() const { return *m_fhandle; };
+    const FS::FD& fhandle() const { return m_fhandle; };
 
     zsize_t size() const { return m_size; };
     offset_t offset() const { return m_offset; }
@@ -61,7 +62,7 @@ class FilePart {
 
   private:
     const std::string m_filename;
-    std::shared_ptr<FS::FD> m_fhandle;
+    FS::FD m_fhandle;
     offset_t m_offset;
     zsize_t m_size; // The total size of the (starting at m_offset) of the part
 };
