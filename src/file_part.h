@@ -43,21 +43,11 @@ class FilePart {
   typedef DEFAULTFS FS;
 
   public:
-    explicit FilePart(const std::string& filename) :
-        m_filename(filename),
-        m_fhandle(std::make_shared<FS::FD>(FS::openFile(filename))),
-        m_offset(0),
-        m_size(m_fhandle->getSize()) {}
+    explicit FilePart(const std::string& filename);
 
 #ifndef _WIN32
-    explicit FilePart(int fd) :
-        FilePart(getFilePathFromFD(fd)) {}
-
-    explicit FilePart(FdInput fdInput):
-        m_filename(getFilePathFromFD(fdInput.fd)),
-        m_fhandle(std::make_shared<FS::FD>(FS::openFile(m_filename))),
-        m_offset(fdInput.offset),
-        m_size(fdInput.size) {}
+    explicit FilePart(int fd);
+    explicit FilePart(FdInput fdInput);
 #endif
 
     ~FilePart() = default;
