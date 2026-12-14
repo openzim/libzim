@@ -822,10 +822,11 @@ zim::Entry getTitleIndexEntry(const zim::Archive& a)
 #include <io.h>
 #undef min
 #undef max
-# define WRITE(fd, buf, size)  (void)_write(fd, buf, size)
+# define WRITE(fd, buf, size)  _write(fd, buf, size)
 #else
-# define WRITE(fd, buf, size)  (void)write(fd, buf, size)
+# define WRITE(fd, buf, size)  write(fd, buf, size)
 #endif
+#define CHECKED_WRITE(fd, buf, size) ASSERT_EQ(WRITE(fd, buf, size), size)
 
 // To secure compatibility of new zim files with older kiwixes, we need to index
 // full path of the entries as data of documents.
@@ -846,7 +847,7 @@ TEST(Suggestion, indexFullPath) {
   const auto titelDbData = titleIndexEntry.getItem().getData();
 
   zim::unittests::TempFile titelDbFile("titledb");
-  WRITE(titelDbFile.fd(), titelDbData.data(), titelDbData.size());
+  CHECKED_WRITE(titelDbFile.fd(), titelDbData.data(), titelDbData.size());
 
   Xapian::Database database(titelDbFile.path());
   const auto lastdocid = database.get_lastdocid();
