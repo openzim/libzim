@@ -85,7 +85,7 @@ makeFileReader(std::shared_ptr<const FileCompound> zimFile)
     return std::make_shared<MultiPartFileReader>(zimFile);
   } else {
     const auto& firstAndOnlyPart = zimFile->begin()->second;
-    return std::make_shared<FileReader>(firstAndOnlyPart->shareable_fhandle(), firstAndOnlyPart->offset(), firstAndOnlyPart->size());
+    return std::make_shared<FileReader>(firstAndOnlyPart, firstAndOnlyPart->offset(), firstAndOnlyPart->size());
   }
 }
 

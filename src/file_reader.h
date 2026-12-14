@@ -23,6 +23,7 @@
 
 #include "reader.h"
 #include "fs.h"
+#include "file_part.h"
 
 namespace zim {
 
@@ -67,10 +68,10 @@ class LIBZIM_PRIVATE_API BaseFileReader : public Reader {
 
 class LIBZIM_PRIVATE_API FileReader : public BaseFileReader {
   public: // types
-    typedef std::shared_ptr<const DEFAULTFS::FD> FileHandle;
+    typedef std::shared_ptr<FilePart> FilePartPtr;
 
   public: // functions
-    FileReader(FileHandle fh, offset_t offset, zsize_t size);
+    FileReader(FilePartPtr filePart, offset_t offset, zsize_t size);
     ~FileReader() = default;
 
     const Buffer get_mmap_buffer(offset_t offset, zsize_t size) const override;
@@ -81,10 +82,7 @@ class LIBZIM_PRIVATE_API FileReader : public BaseFileReader {
     void readImpl(char *dest, offset_t offset, zsize_t size) const override;
 
   private: // data
-    // The file handle is stored via a shared pointer so that it can be shared
-    // by a sub_reader (otherwise the file handle would be invalidated by
-    // FD destructor when the sub-reader is destroyed).
-    FileHandle _fhandle;
+    const FilePartPtr _filePart;
 };
 
 class LIBZIM_PRIVATE_API MultiPartFileReader : public BaseFileReader {

@@ -43,9 +43,6 @@ class FilePart {
   typedef DEFAULTFS FS;
 
   public:
-    using FDSharedPtr = std::shared_ptr<FS::FD>;
-
-  public:
     explicit FilePart(const std::string& filename) :
         m_filename(filename),
         m_fhandle(std::make_shared<FS::FD>(FS::openFile(filename))),
@@ -66,7 +63,6 @@ class FilePart {
     ~FilePart() = default;
     const std::string& filename() const { return m_filename; };
     const FS::FD& fhandle() const { return *m_fhandle; };
-    const FDSharedPtr& shareable_fhandle() const { return m_fhandle; };
 
     zsize_t size() const { return m_size; };
     offset_t offset() const { return m_offset; }
@@ -75,7 +71,7 @@ class FilePart {
 
   private:
     const std::string m_filename;
-    FDSharedPtr m_fhandle;
+    std::shared_ptr<FS::FD> m_fhandle;
     offset_t m_offset;
     zsize_t m_size; // The total size of the (starting at m_offset) of the part
 };

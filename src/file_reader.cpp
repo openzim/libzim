@@ -248,9 +248,9 @@ std::unique_ptr<const Reader> MultiPartFileReader::sub_reader(offset_t offset, z
 // FileReader
 ////////////////////////////////////////////////////////////////////////////////
 
-FileReader::FileReader(FileHandle fh, offset_t offset, zsize_t size)
+FileReader::FileReader(FilePartPtr filePart, offset_t offset, zsize_t size)
   : BaseFileReader(offset, size)
-    , _fhandle(fh)
+    , _filePart(filePart)
 {
 }
 
@@ -259,7 +259,7 @@ char FileReader::readImpl(offset_t offset) const
   offset += _offset;
   char ret;
   try {
-    _fhandle->readAt(&ret, zsize_t(1), offset);
+    _filePart->fhandle().readAt(&ret, zsize_t(1), offset);
   } catch (std::runtime_error& e) {
     //Error while reading.
     Formatter fmt;
@@ -275,7 +275,7 @@ void FileReader::readImpl(char* dest, offset_t offset, zsize_t size) const
 {
   offset += _offset;
   try {
-    _fhandle->readAt(dest, size, offset);
+    _filePart->fhandle().readAt(dest, size, offset);
   } catch (std::runtime_error& e) {
     Formatter fmt;
     fmt << "Cannot read chars.\n";
@@ -289,7 +289,7 @@ void FileReader::readImpl(char* dest, offset_t offset, zsize_t size) const
 const Buffer FileReader::get_mmap_buffer(offset_t offset, zsize_t size) const {
 #ifdef ENABLE_USE_MMAP
   auto local_offset = offset + _offset;
-  int fd = _fhandle->getNativeHandle();
+  int fd = _filePart->fhandle().getNativeHandle();
   return Buffer::makeBuffer(makeMmappedBuffer(fd, local_offset, size), size);
 #else
   return Buffer::makeBuffer(size); // unreachable
@@ -300,7 +300,7 @@ std::unique_ptr<const Reader>
 FileReader::sub_reader(offset_t offset, zsize_t size) const
 {
   ASSERT(offset.v+size.v, <=, _size.v);
-  return std::unique_ptr<const Reader>(new FileReader(_fhandle, _offset + offset, size));
+  return std::unique_ptr<const Reader>(new FileReader(_filePart, _offset + offset, size));
 }
 
 } // zim
