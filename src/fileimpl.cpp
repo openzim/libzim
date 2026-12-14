@@ -184,7 +184,7 @@ int getFd(const FilePart& filePart)
 #ifndef _WIN32
   const int fd = filePart.fhandle().getNativeHandle();
   if ( fd != -1 )
-    return dup(fd);
+    return FilePart::dupFd(fd);
 #endif
 
   return -1;

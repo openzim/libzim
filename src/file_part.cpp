@@ -20,7 +20,9 @@
 #include "file_part.h"
 
 #ifndef _WIN32
+#include "zim/tools.h"
 #include <unistd.h>
+#include <string.h>
 #endif
 
 namespace zim
@@ -36,16 +38,29 @@ FilePart::FilePart(const std::string& filename)
 #ifndef _WIN32
 FilePart::FilePart(int fd)
   : m_filename()
-  , m_fhandle(dup(fd))
+  , m_fhandle(dupFd(fd))
   , m_offset(0)
   , m_size(m_fhandle.getSize())
 {}
 
 FilePart::FilePart(FdInput fdInput)
   : m_filename()
-  , m_fhandle(dup(fdInput.fd))
+  , m_fhandle(dupFd(fdInput.fd))
   , m_offset(fdInput.offset)
   , m_size(fdInput.size)
 {}
+
+int FilePart::dupFd(int fd)
+{
+  const int newFd = dup(fd);
+  if (newFd == -1) {
+    const std::string errorStr = strerror(errno);
+    throw std::runtime_error(
+      Formatter() << "Error duplicating file descriptor " << fd << ": " << errorStr
+    );
+  }
+  return newFd;
+}
+
 #endif
 } // namespace zim

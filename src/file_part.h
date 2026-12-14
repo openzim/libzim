@@ -50,6 +50,8 @@ class LIBZIM_PRIVATE_API FilePart {
 #ifndef _WIN32
     explicit FilePart(int fd);
     explicit FilePart(FdInput fdInput);
+
+    static int dupFd(int fd);
 #endif
 
     ~FilePart() = default;
