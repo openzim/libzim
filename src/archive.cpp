@@ -393,8 +393,8 @@ namespace zim
     }
     auto entry = Entry(m_impl, entry_index_type(r.second));
     auto item = entry.getItem(true);
-    auto accessInfo = item.getDirectAccessInformation();
-    return accessInfo.isValid();
+    const auto accessInfo = item.getArchiveDataFragmentRef();
+    return accessInfo.partIndex >= 0;
   }
 
   bool Archive::hasTitleIndex() const {
@@ -404,8 +404,8 @@ namespace zim
     }
     auto entry = Entry(m_impl, entry_index_type(r.second));
     auto item = entry.getItem(true);
-    auto accessInfo = item.getDirectAccessInformation();
-    return accessInfo.isValid();
+    const auto accessInfo = item.getArchiveDataFragmentRef();
+    return accessInfo.partIndex >= 0;
   }
 
   Archive::EntryRange<EntryOrder::pathOrder> Archive::iterByPath() const

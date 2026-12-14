@@ -81,7 +81,7 @@ namespace zim
        *         If it is not possible to have direct access for this item,
        *         return a pair of `{"", 0}`
        */
-      zim::ItemDataDirectAccessInfo getDirectAccessInformation() const;
+      DEPRECATED zim::ItemDataDirectAccessInfo getDirectAccessInformation() const;
 
       /** Direct access information.
        *
