@@ -174,7 +174,7 @@ namespace zim
 #ifdef ENABLE_XAPIAN
       std::shared_ptr<XapianDb> loadXapianDb();
       std::shared_ptr<XapianDb> getXapianDb();
-      bool getXapianDatabase(ItemDataDirectAccessInfo accessInfo, Xapian::Database& database);
+      bool getXapianDatabase(ArchiveDataFragmentRef adfr, Xapian::Database& database);
 #endif
   private:
       FileImpl(std::shared_ptr<FileCompound> zimFile, OpenConfig openConfig);

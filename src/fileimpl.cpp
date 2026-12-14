@@ -166,6 +166,44 @@ private: // data
   GroupId maxGroupId_;
 };
 
+#ifdef ENABLE_XAPIAN
+#ifdef _WIN32
+#include <io.h>
+#undef min
+#undef max
+# define LSEEK _lseeki64
+#else
+# define LSEEK lseek
+#endif
+
+int getFd(const FilePart& filePart)
+{
+  if ( !filePart.filename().empty() )
+    return DEFAULTFS::openFile(filePart.filename()).release();
+
+#ifndef _WIN32
+  const int fd = filePart.fhandle().getNativeHandle();
+  if ( fd != -1 )
+    return dup(fd);
+#endif
+
+  return -1;
+}
+
+int getPositionedFd(const FilePart& filePart, offset_type offset)
+{
+    const int fd = getFd(filePart);
+    if ( fd == -1 )
+      throw std::runtime_error("Failed to obtain a file descriptor");
+
+    const offset_type fullOffset = filePart.offset().v + offset;
+    if (LSEEK(fd, fullOffset, SEEK_SET) != -1)
+      return fd;
+
+    throw std::runtime_error(std::string("lseek() error: ") + strerror(errno));
+}
+#endif // ENABLE_XAPIAN
+
 } //unnamed namespace
 
   ClusterCache& getClusterCache() {
@@ -866,29 +904,22 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
   }
 
 #ifdef ENABLE_XAPIAN
-  bool FileImpl::getXapianDatabase(ItemDataDirectAccessInfo accessInfo, Xapian::Database& database) {
-    zim::DEFAULTFS::FD databasefd;
-    try {
-        databasefd = zim::DEFAULTFS::openFile(accessInfo.filename);
-    } catch (...) {
-        std::cerr << "Impossible to open " << accessInfo.filename << std::endl;
-        std::cerr << strerror(errno) << std::endl;
-        return false;
-    }
-    if (!databasefd.seek(zim::offset_t(accessInfo.offset))) {
-        std::cerr << "Something went wrong seeking databasedb "
-                  << accessInfo.filename << std::endl;
-        std::cerr << "dbOffest = " << accessInfo.offset << std::endl;
-        return false;
-    }
+  bool FileImpl::getXapianDatabase(ArchiveDataFragmentRef accessInfo, Xapian::Database& database) {
+    const auto& filePartIt = zimFile->begin() + accessInfo.partIndex;
+    const FilePart& filePart = *filePartIt->second;
 
     try {
-        database = Xapian::Database(databasefd.release());
+        const int fd = getPositionedFd(filePart, accessInfo.offset);
+        database = Xapian::Database(fd);
     } catch( Xapian::DatabaseError& e) {
         std::cerr << "Something went wrong opening xapian database for zimfile "
-                  << accessInfo.filename << std::endl;
-        std::cerr << "dbOffest = " << accessInfo.offset << std::endl;
+                  << getFilename() << std::endl;
         std::cerr << "error = " << e.get_msg() << std::endl;
+        return false;
+    } catch( const std::runtime_error& e) {
+        std::cerr << "Something went wrong opening xapian database for zimfile "
+                  << getFilename() << std::endl;
+        std::cerr << "error = " << e.what() << std::endl;
         return false;
     }
 
@@ -908,8 +939,8 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     if (xapianDirent->isRedirect()) {
       return nullptr;
     }
-    auto accessInfo = getDirectAccessInformation(xapianDirent->getClusterNumber(), xapianDirent->getBlobNumber());
-    if (!accessInfo.isValid()) {
+    auto accessInfo = getArchiveDataFragmentRef(xapianDirent->getClusterNumber(), xapianDirent->getBlobNumber());
+    if (accessInfo.partIndex < 0) {
       return nullptr;
     }
 
