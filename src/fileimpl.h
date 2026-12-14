@@ -104,6 +104,17 @@ namespace zim
       std::shared_ptr<XapianDb> mp_xapianDb;
       mutable std::mutex m_xapianDbCreationMutex;
       mutable std::atomic_bool m_xapianDbCreated;
+
+      // Loading the Xapian DB from a ZIM archive that was opened using a file
+      // descriptor is problematic since it involves a seek+read  (instead of
+      // pread()) operation on the file descriptor. As of now, it is the only
+      // place where a seek+read type of access to the underlying data is
+      // performed inside libzim and those seek+reads must not interfere with
+      // each other. This mutex is used to guard against such unsafe concurrent
+      // data accesses. Ideally, it should belong to FilePart and be locked
+      // only in the fd-based scenario, but for the time being a shortcut is
+      // taken.
+      mutable std::mutex m_xapianDatabaseInitializationMutex;
 #endif
 
     public:

@@ -909,6 +909,9 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     const FilePart& filePart = *filePartIt->second;
 
     try {
+        // XXX: Ideally, the mutex should be per FilePart and locked
+        // XXX: only in the fd-based scenario.
+        std::lock_guard<std::mutex> lock(m_xapianDatabaseInitializationMutex);
         const int fd = getPositionedFd(filePart, accessInfo.offset);
         database = Xapian::Database(fd);
     } catch( Xapian::DatabaseError& e) {
