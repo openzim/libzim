@@ -27,6 +27,7 @@
 #include <zim/zim.h>
 
 #include "zim_types.h"
+#include "config.h"
 #include "fs.h"
 
 namespace zim {
@@ -40,7 +41,7 @@ namespace zim {
  * in different part and stored in a "resource" (zip) archive using
  * no-compression.
  */
-class FilePart {
+class LIBZIM_PRIVATE_API FilePart {
   typedef DEFAULTFS FS;
 
   public:

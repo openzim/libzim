@@ -957,7 +957,7 @@ TEST_F(ZimArchive, multipart)
 #include <io.h>
 #undef min
 #undef max
-# define OPEN_READ_ONLY(path) _open((path).c_str(), _O_RDONLY)
+# define OPEN_READ_ONLY(path) _open((path).c_str(), _O_RDONLY|_O_BINARY)
 # define PREAD(fd, dest, size, offset)  \
   {                                     \
     _lseek(fd, offset, SEEK_SET);       \
