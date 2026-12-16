@@ -94,7 +94,7 @@ namespace zim
        *         fully contained in one part of a multi-part ZIM archive) an
        *         invalid ArchiveDataFragmentRef object is returned.
        */
-      zim::ArchiveDataFragmentRef getArchiveDataFragmentRef() const;
+      zim::ArchiveDataFragmentRef getDirectAccessInfo() const;
 
       entry_index_type getIndex() const   { return Entry::getIndex(); }
 

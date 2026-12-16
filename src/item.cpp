@@ -63,7 +63,7 @@ ItemDataDirectAccessInfo Item::getDirectAccessInformation() const
   return m_file->getDirectAccessInformation(m_dirent->getClusterNumber(), m_dirent->getBlobNumber());
 }
 
-ArchiveDataFragmentRef Item::getArchiveDataFragmentRef() const
+ArchiveDataFragmentRef Item::getDirectAccessInfo() const
 {
   const auto clusterIdx = m_dirent->getClusterNumber();
   const auto blobIdx = m_dirent->getBlobNumber();

@@ -393,7 +393,7 @@ namespace zim
     }
     auto entry = Entry(m_impl, entry_index_type(r.second));
     auto item = entry.getItem(true);
-    const auto accessInfo = item.getArchiveDataFragmentRef();
+    const auto accessInfo = item.getDirectAccessInfo();
     return accessInfo.partIndex >= 0;
   }
 
@@ -404,7 +404,7 @@ namespace zim
     }
     auto entry = Entry(m_impl, entry_index_type(r.second));
     auto item = entry.getItem(true);
-    const auto accessInfo = item.getArchiveDataFragmentRef();
+    const auto accessInfo = item.getDirectAccessInfo();
     return accessInfo.partIndex >= 0;
   }
 

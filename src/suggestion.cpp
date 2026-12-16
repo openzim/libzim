@@ -58,7 +58,7 @@ void SuggestionDataBase::initXapianDb() {
   }
 
   auto xapianEntry = Entry(impl, entry_index_type(r.second));
-  auto accessInfo = xapianEntry.getItem().getArchiveDataFragmentRef();
+  auto accessInfo = xapianEntry.getItem().getDirectAccessInfo();
   if (accessInfo.partIndex < 0) {
       return;
   }

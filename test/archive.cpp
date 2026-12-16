@@ -1076,7 +1076,7 @@ zim::Blob getBytes(std::string fname, zim::ArchiveDataFragmentRef adfr)
   return getBytes(OPEN_READ_ONLY(fname), adfr);
 }
 
-TEST_F(ZimArchive, getArchiveDataFragmentRef)
+TEST_F(ZimArchive, getDirectAccessInfo)
 {
   for(auto& testfile:getDataFilePath("small.zim")) {
     const zim::Archive archive(testfile.path);
@@ -1085,7 +1085,7 @@ TEST_F(ZimArchive, getArchiveDataFragmentRef)
       if (!entry.isRedirect()) {
         const TestContext ctx{ {"entry", entry.getPath() } };
         const auto item = entry.getItem();
-        const auto adfr = item.getArchiveDataFragmentRef();
+        const auto adfr = item.getDirectAccessInfo();
         if ( adfr.partIndex >= 0 ) {
           ++checkedItemCount;
           EXPECT_EQ(item.getData(), getBytes(testfile.path, adfr)) << ctx;
@@ -1097,7 +1097,7 @@ TEST_F(ZimArchive, getArchiveDataFragmentRef)
 }
 
 #ifndef _WIN32
-TEST_F(ZimArchive, getArchiveDataFragmentRefInAnArchiveOpenedByFD)
+TEST_F(ZimArchive, getDirectAccessInfoInAnArchiveOpenedByFD)
 {
   for(auto& testfile:getDataFilePath("small.zim")) {
     const int fd = OPEN_READ_ONLY(testfile.path);
@@ -1107,7 +1107,7 @@ TEST_F(ZimArchive, getArchiveDataFragmentRefInAnArchiveOpenedByFD)
       if (!entry.isRedirect()) {
         const TestContext ctx{ {"entry", entry.getPath() } };
         const auto item = entry.getItem();
-        const auto adfr = item.getArchiveDataFragmentRef();
+        const auto adfr = item.getDirectAccessInfo();
         if ( adfr.partIndex >= 0 ) {
           ++checkedItemCount;
           EXPECT_EQ(item.getData(), getBytes(fd, adfr)) << ctx;
@@ -1118,7 +1118,7 @@ TEST_F(ZimArchive, getArchiveDataFragmentRefInAnArchiveOpenedByFD)
   }
 }
 
-TEST_F(ZimArchive, getDirectAccessInformationFromEmbeddedArchive)
+TEST_F(ZimArchive, getDirectAccessInfoFromEmbeddedArchive)
 {
   auto normalZims = getDataFilePath("small.zim");
   auto embeddedZims = getDataFilePath("small.zim.embedded");
@@ -1134,7 +1134,7 @@ TEST_F(ZimArchive, getDirectAccessInformationFromEmbeddedArchive)
       if (!entry.isRedirect()) {
         const TestContext ctx{ {"entry", entry.getPath() } };
         const auto item = entry.getItem();
-        const auto adfr = item.getArchiveDataFragmentRef();
+        const auto adfr = item.getDirectAccessInfo();
         if ( adfr.partIndex >= 0 ) {
           ++checkedItemCount;
           EXPECT_EQ(item.getData(), getBytes(fdInput, adfr)) << ctx;
