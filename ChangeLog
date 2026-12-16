@@ -1,3 +1,17 @@
+libzim 9.9.0
+============
+
+ * Support of true file-descriptor based ZIM archive access (@veloman-yunkan #1150)
+ * Add new methods `zim::Item::getDirectAccessInfo()` and `zim::Archive::getPathOfArchivePart()` (@veloman-yunkan #1150)
+ * Deprecate `zim::Item::getDirectAccessInformation()` method (@veloman-yunkan #1150)
+ * Fix random entry selection (@chapmanjacobd #1137)
+ * Fix checksum validation for multipart ZIM files (@VikramAditya33 #1135)
+ * Speed-up checksum calculation with larger buffers (@VikramAditya33 #1128)
+ * Speed-up title listing serialization in ZIM creation (@VikramAditya33 #1129)
+ * Fix full-text search when Xapian database is not preloaded (@Mahmoud-Alshinawy #1152)
+ * Fix uninitialized HtmlParser state (@penguincrazy #1146)
+ * Documentation improvements (@kelson42 @Sriram-Nambiar #1124 #1136)
+
 libzim 9.8.2
 ============
 
