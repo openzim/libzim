@@ -911,7 +911,7 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     if (!m_xapianDbCreated.load(std::memory_order_acquire)) {
       std::lock_guard<std::mutex> lock(m_xapianDbCreationMutex);
       if (!m_xapianDbCreated.load(std::memory_order_acquire)) {
-        loadXapianDb();
+        mp_xapianDb = loadXapianDb();
         m_xapianDbCreated.store(true, std::memory_order_release);
       }
     }

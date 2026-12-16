@@ -87,6 +87,34 @@ TEST(Search, indexFullPath)
   ASSERT_EQ(result, results.end());
 }
 
+TEST(Search, noPreloadXapianDb)
+{
+  TempZimArchive tza("testZim");
+  zim::writer::Creator creator;
+  creator.configIndexing(true, "en");
+  creator.startZimCreation(tza.getPath());
+  creator.addItem(std::make_shared<TestItem>("testPath", "text/html", "Test Article", "This is a test article"));
+
+  creator.setMainPath("testPath");
+  creator.addMetadata("Title", "Test zim");
+  creator.finishZimCreation();
+
+  zim::Archive archive(tza.getPath(), zim::OpenConfig().preloadXapianDb(false));
+
+  zim::Searcher searcher(archive);
+  zim::Query query("test article");
+  auto search = searcher.search(query);
+
+  ASSERT_EQ(1, search.getEstimatedMatches());
+  auto results = search.getResults(0, archive.getEntryCount());
+
+  auto result = results.begin();
+  ASSERT_EQ(result.getPath(), "testPath");
+
+  result++;
+  ASSERT_EQ(result, results.end());
+}
+
 TEST(Search, fulltextSnippet)
 {
   TempZimArchive tza("testZim");
