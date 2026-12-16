@@ -86,6 +86,11 @@ namespace zim
     return m_impl->getFilename();
   }
 
+  std::string Archive::getPathOfArchivePart(size_t partIndex) const
+  {
+    return m_impl->getPathOfArchivePart(partIndex);
+  }
+
   size_type Archive::getFilesize() const
   {
     return m_impl->getFilesize().v;

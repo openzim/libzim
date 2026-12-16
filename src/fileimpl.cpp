@@ -889,6 +889,17 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     return ItemDataDirectAccessInfo(part.filename(), physical_local_offset);
   }
 
+  std::string FileImpl::getPathOfArchivePart(size_t partIndex) const
+  {
+    const size_t partCount = zimFile->end() - zimFile->begin();
+    if ( partIndex >= partCount )
+      throw std::out_of_range("ZIM archive part index out of range");
+
+    const auto partIt = zimFile->begin() + partIndex;
+    const FilePart& part = *partIt->second;
+    return part.filename();
+  }
+
   Blob FileImpl::getBlob(const Dirent& dirent, offset_t offset) const
   {
     auto cluster = getCluster(dirent.getClusterNumber());

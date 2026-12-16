@@ -280,6 +280,20 @@ namespace zim
        */
       const std::string& getFilename() const;
 
+      /** Return the path of the file underlying the given part of a ZIM
+       * archive.
+       *
+       * If the ZIM file was opened using a file descriptor, an empty
+       * string is returned.
+       *
+       *  @param partIndex base-0 index of the ZIM archive part
+       *  @return The path of the specified part of the ZIM archive (empty
+       *          string for fd-backed ZIM archives).
+       *  @exception std::out_of_range If partIndex is greater than or equal to
+       *          the number of parts in the ZIM archive.
+       */
+      std::string getPathOfArchivePart(size_t partIndex) const;
+
       /** Return the logical archive size.
        *
        *  Return the size of the full archive, not the size of the file on the fs.

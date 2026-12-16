@@ -941,10 +941,19 @@ TEST_F(ZimArchive, multipart)
 
   ASSERT_EQ(nonSplittedZims.size(), splittedZims.size()) << "We must have same number of zim files. (This is a test data issue)";
   for(auto i=0UL; i < nonSplittedZims.size(); i++) {
-    const zim::Archive archive1(nonSplittedZims[i].path);
-    const zim::Archive archive2(splittedZims[i].path);
+    const auto singlePieceZimFilePath = nonSplittedZims[i].path;
+    const auto multiPieceZimFilePath = splittedZims[i].path;
+    const zim::Archive archive1(singlePieceZimFilePath);
+    const zim::Archive archive2(multiPieceZimFilePath);
     ASSERT_FALSE(archive1.isMultiPart());
     ASSERT_TRUE (archive2.isMultiPart());
+
+    EXPECT_EQ(archive1.getPathOfArchivePart(0), singlePieceZimFilePath);
+    EXPECT_THROW(archive1.getPathOfArchivePart(1), std::out_of_range);
+    EXPECT_EQ(archive2.getPathOfArchivePart(0), multiPieceZimFilePath + "aa");
+    EXPECT_EQ(archive2.getPathOfArchivePart(1), multiPieceZimFilePath + "ab");
+    EXPECT_EQ(archive2.getPathOfArchivePart(2), multiPieceZimFilePath + "ac");
+    EXPECT_THROW(archive2.getPathOfArchivePart(3), std::out_of_range);
 
     checkEquivalence(archive1, archive2);
   }
@@ -1102,6 +1111,8 @@ TEST_F(ZimArchive, getDirectAccessInfoInAnArchiveOpenedByFD)
   for(auto& testfile:getDataFilePath("small.zim")) {
     const int fd = OPEN_READ_ONLY(testfile.path);
     const zim::Archive archive(fd);
+    EXPECT_EQ(archive.getPathOfArchivePart(0), "");
+    EXPECT_THROW(archive.getPathOfArchivePart(1), std::out_of_range);
     zim::entry_index_type checkedItemCount = 0;
     for ( auto entry : archive.iterEfficient() ) {
       if (!entry.isRedirect()) {
@@ -1129,6 +1140,8 @@ TEST_F(ZimArchive, getDirectAccessInfoFromEmbeddedArchive)
     const auto size = zim::DEFAULTFS::openFile(normalZims[i].path).getSize();
     const zim::FdInput fdInput(fd, 8, size.v);
     const zim::Archive archive(fdInput);
+    EXPECT_EQ(archive.getPathOfArchivePart(0), "");
+    EXPECT_THROW(archive.getPathOfArchivePart(1), std::out_of_range);
     zim::entry_index_type checkedItemCount = 0;
     for ( auto entry : archive.iterEfficient() ) {
       if (!entry.isRedirect()) {

@@ -130,6 +130,7 @@ namespace zim
       ~FileImpl();
 
       const std::string& getFilename() const   { return zimFile->filename(); }
+      std::string getPathOfArchivePart(size_t partIndex) const;
       const Fileheader& getFileheader() const  { return header; }
       zsize_t getFilesize() const;
       bool hasNewNamespaceScheme() const { return header.useNewNamespaceScheme(); }
