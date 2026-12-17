@@ -11,6 +11,7 @@ libzim 9.9.0
  * Fix full-text search when Xapian database is not preloaded (@Mahmoud-Alshinawy #1152)
  * Fix uninitialized HtmlParser state (@penguincrazy #1146)
  * Documentation improvements (@kelson42 @Sriram-Nambiar #1124 #1136)
+ * Check cluster numbers when grouping entries by cluster (@Mahmoud-Alshinawy #1154)
 
 libzim 9.8.2
 ============
