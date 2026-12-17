@@ -27,6 +27,7 @@
 #include <zim/zim.h>
 
 #include "zim_types.h"
+#include "config.h"
 #include "fs.h"
 
 namespace zim {
@@ -34,39 +35,28 @@ namespace zim {
 /** A part of file.
  *
  * `FilePart` references a part(section) of a physical file.
- * Most of the time, `FilePart` will reference the whole file (m_offset==0 and m_size==m_fhandle->getSize())
- * but in some situation, it can reference only a part of the file:
- * We have this case on android where the zim file is split in different part and stored in a "resource" (zip) archive
- * using no-compression.
+ * Most of the time, `FilePart` will reference the whole file (m_offset==0 and
+ * m_size==m_fhandle.getSize()) but in some situation, it can reference only a
+ * part of the file: We have this case on android where the zim file is split
+ * in different part and stored in a "resource" (zip) archive using
+ * no-compression.
  */
-class FilePart {
+class LIBZIM_PRIVATE_API FilePart {
   typedef DEFAULTFS FS;
 
   public:
-    using FDSharedPtr = std::shared_ptr<FS::FD>;
-
-  public:
-    explicit FilePart(const std::string& filename) :
-        m_filename(filename),
-        m_fhandle(std::make_shared<FS::FD>(FS::openFile(filename))),
-        m_offset(0),
-        m_size(m_fhandle->getSize()) {}
+    explicit FilePart(const std::string& filename);
 
 #ifndef _WIN32
-    explicit FilePart(int fd) :
-        FilePart(getFilePathFromFD(fd)) {}
+    explicit FilePart(int fd);
+    explicit FilePart(FdInput fdInput);
 
-    explicit FilePart(FdInput fdInput):
-        m_filename(getFilePathFromFD(fdInput.fd)),
-        m_fhandle(std::make_shared<FS::FD>(FS::openFile(m_filename))),
-        m_offset(fdInput.offset),
-        m_size(fdInput.size) {}
+    static int dupFd(int fd);
 #endif
 
     ~FilePart() = default;
     const std::string& filename() const { return m_filename; };
-    const FS::FD& fhandle() const { return *m_fhandle; };
-    const FDSharedPtr& shareable_fhandle() const { return m_fhandle; };
+    const FS::FD& fhandle() const { return m_fhandle; };
 
     zsize_t size() const { return m_size; };
     offset_t offset() const { return m_offset; }
@@ -75,7 +65,7 @@ class FilePart {
 
   private:
     const std::string m_filename;
-    FDSharedPtr m_fhandle;
+    FS::FD m_fhandle;
     offset_t m_offset;
     zsize_t m_size; // The total size of the (starting at m_offset) of the part
 };

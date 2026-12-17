@@ -138,8 +138,9 @@ namespace zim
       /** Archive constructor.
        *
        *  Construct an archive from a file descriptor.
-       *  Fd is used only at Archive creation.
        *  Ownership of the fd is not taken and it must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor may interfere with concurrent access to Xapian indices.
        *
        *  Note: This function is not available under Windows.
        *
@@ -150,8 +151,9 @@ namespace zim
       /** Archive constructor.
        *
        *  Construct an archive from a file descriptor.
-       *  Fd is used only at Archive creation.
        *  Ownership of the fd is not taken and it must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor may interfere with concurrent access to Xapian indices.
        *
        *  Note: This function is not available under Windows.
        *
@@ -164,8 +166,9 @@ namespace zim
        *
        *  Construct an archive from a descriptor of a file with an embedded ZIM
        *  archive inside.
-       *  Fd is used only at Archive creation.
        *  Ownership of the fd is not taken and it must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor may interfere with concurrent access to Xapian indices.
        *
        *  Note: This function is not available under Windows.
        *
@@ -181,8 +184,9 @@ namespace zim
        *
        *  Construct an archive from a descriptor of a file with an embedded ZIM
        *  archive inside.
-       *  Fd is used only at Archive creation.
        *  Ownership of the fd is not taken and it must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor may interfere with concurrent access to Xapian indices.
        *
        *  Note: This function is not available under Windows.
        *
@@ -199,8 +203,9 @@ namespace zim
        *
        *  Construct an archive from a descriptor of a file with an embedded ZIM
        *  archive inside.
-       *  Fd is used only at Archive creation.
        *  Ownership of the fd is not taken and it must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor may interfere with concurrent access to Xapian indices.
        *
        *  Note: This function is not available under Windows.
        *
@@ -213,8 +218,9 @@ namespace zim
        *
        *  Construct an archive from a descriptor of a file with an embedded ZIM
        *  archive inside.
-       *  Fd is used only at Archive creation.
        *  Ownership of the fd is not taken and it must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor may interfere with concurrent access to Xapian indices.
        *
        *  Note: This function is not available under Windows.
        *
@@ -228,8 +234,9 @@ namespace zim
        *
        *  Construct an archive from several file descriptors.
        *  Each part may be embedded in a file.
-       *  Fds are used only at Archive creation.
        *  Ownership of the fds is not taken and they must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor(s) may interfere with concurrent access to Xapian indices.
        *  Fds (int) can be the same between FdInput if the parts belong to the same file.
        *
        *  Note: This function is not available under Windows.
@@ -243,8 +250,9 @@ namespace zim
        *
        *  Construct an archive from several file descriptors.
        *  Each part may be embedded in a file.
-       *  Fds are used only at Archive creation.
        *  Ownership of the fds is not taken and they must be closed by caller.
+       *  However, performing a read() and/or seek() operation on the file
+       *  descriptor(s) may interfere with concurrent access to Xapian indices.
        *  Fds (int) can be the same between FdInput if the parts belong to the same file.
        *
        *  Note: This function is not available under Windows.
@@ -271,6 +279,20 @@ namespace zim
        *          be used directly to open the same file).
        */
       const std::string& getFilename() const;
+
+      /** Return the path of the file underlying the given part of a ZIM
+       * archive.
+       *
+       * If the ZIM file was opened using a file descriptor, an empty
+       * string is returned.
+       *
+       *  @param partIndex base-0 index of the ZIM archive part
+       *  @return The path of the specified part of the ZIM archive (empty
+       *          string for fd-backed ZIM archives).
+       *  @exception std::out_of_range If partIndex is greater than or equal to
+       *          the number of parts in the ZIM archive.
+       */
+      std::string getPathOfArchivePart(size_t partIndex) const;
 
       /** Return the logical archive size.
        *

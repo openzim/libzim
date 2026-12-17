@@ -142,10 +142,5 @@ bool FS::removeFile(path_t path) {
 
 }; // unix namespace
 
-std::string getFilePathFromFD(int fd)
-{
-  return Formatter()  << "/dev/fd/" << fd;
-}
-
 }; // zim namespace
 

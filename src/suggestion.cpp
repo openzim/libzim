@@ -58,13 +58,13 @@ void SuggestionDataBase::initXapianDb() {
   }
 
   auto xapianEntry = Entry(impl, entry_index_type(r.second));
-  auto accessInfo = xapianEntry.getItem().getDirectAccessInformation();
-  if (!accessInfo.isValid()) {
+  auto accessInfo = xapianEntry.getItem().getDirectAccessInfo();
+  if (accessInfo.partIndex < 0) {
       return;
   }
 
   Xapian::Database database;
-  if (!getDbFromAccessInfo(accessInfo, database)) {
+  if (!impl->getXapianDatabase(accessInfo, database)) {
     return;
   }
 

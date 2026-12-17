@@ -102,10 +102,12 @@ char MultiPartFileReader::readImpl(offset_t offset) const {
 
 void MultiPartFileReader::readImpl(char* dest, offset_t offset, zsize_t size) const {
   offset += _offset;
-  auto found_range = source->locate(offset, size);
-  for(auto current = found_range.first; current!=found_range.second; current++){
-    auto part = current->second;
-    Range partRange = current->first;
+  const auto partEnd = source->end();
+  for (auto partIt = source->locate(offset);
+       partIt != partEnd && size.v > 0;
+       ++partIt ) {
+    const auto part = partIt->second;
+    const Range partRange = partIt->first;
     offset_t logical_local_offset = offset - partRange.min;
     ASSERT(size.v, >, 0U);
     zsize_t size_to_get = zsize_t(std::min(size.v, part->size().v-logical_local_offset.v));
@@ -208,19 +210,21 @@ const Buffer BaseFileReader::get_buffer(offset_t offset, zsize_t size) const {
 
 const Buffer MultiPartFileReader::get_mmap_buffer(offset_t offset, zsize_t size) const {
 #ifdef ENABLE_USE_MMAP
-  auto found_range = source->locate(_offset + offset, size);
-  auto first_part_containing_it = found_range.first;
-  if (++first_part_containing_it != found_range.second) {
+  const auto full_offset = _offset + offset;
+  const auto partIt = source->locate(full_offset);
+  if ( partIt == source->end() ) {
     throw MMapException();
   }
-
-  // The range is in only one part
-  auto range = found_range.first->first;
-  auto part = found_range.first->second;
-  auto logical_local_offset = offset + _offset - range.min;
-  ASSERT(size, <=, part->size());
-  int fd = part->fhandle().getNativeHandle();
-  auto physical_local_offset = logical_local_offset + part->offset();
+  const auto range = partIt->first;
+  if ( full_offset.v + size.v > range.max.v ) {
+    // The range spans more than one part
+    throw MMapException();
+  }
+  const FilePart& part = *partIt->second;
+  auto logical_local_offset = full_offset - range.min;
+  ASSERT(size, <=, part.size());
+  int fd = part.fhandle().getNativeHandle();
+  auto physical_local_offset = logical_local_offset + part.offset();
   return Buffer::makeBuffer(makeMmappedBuffer(fd, physical_local_offset, size), size);
 #else
   return Buffer::makeBuffer(size); // unreachable
@@ -244,9 +248,9 @@ std::unique_ptr<const Reader> MultiPartFileReader::sub_reader(offset_t offset, z
 // FileReader
 ////////////////////////////////////////////////////////////////////////////////
 
-FileReader::FileReader(FileHandle fh, offset_t offset, zsize_t size)
+FileReader::FileReader(FilePartPtr filePart, offset_t offset, zsize_t size)
   : BaseFileReader(offset, size)
-    , _fhandle(fh)
+    , _filePart(filePart)
 {
 }
 
@@ -255,7 +259,7 @@ char FileReader::readImpl(offset_t offset) const
   offset += _offset;
   char ret;
   try {
-    _fhandle->readAt(&ret, zsize_t(1), offset);
+    _filePart->fhandle().readAt(&ret, zsize_t(1), offset);
   } catch (std::runtime_error& e) {
     //Error while reading.
     Formatter fmt;
@@ -271,7 +275,7 @@ void FileReader::readImpl(char* dest, offset_t offset, zsize_t size) const
 {
   offset += _offset;
   try {
-    _fhandle->readAt(dest, size, offset);
+    _filePart->fhandle().readAt(dest, size, offset);
   } catch (std::runtime_error& e) {
     Formatter fmt;
     fmt << "Cannot read chars.\n";
@@ -285,7 +289,7 @@ void FileReader::readImpl(char* dest, offset_t offset, zsize_t size) const
 const Buffer FileReader::get_mmap_buffer(offset_t offset, zsize_t size) const {
 #ifdef ENABLE_USE_MMAP
   auto local_offset = offset + _offset;
-  int fd = _fhandle->getNativeHandle();
+  int fd = _filePart->fhandle().getNativeHandle();
   return Buffer::makeBuffer(makeMmappedBuffer(fd, local_offset, size), size);
 #else
   return Buffer::makeBuffer(size); // unreachable
@@ -296,7 +300,7 @@ std::unique_ptr<const Reader>
 FileReader::sub_reader(offset_t offset, zsize_t size) const
 {
   ASSERT(offset.v+size.v, <=, _size.v);
-  return std::unique_ptr<const Reader>(new FileReader(_fhandle, _offset + offset, size));
+  return std::unique_ptr<const Reader>(new FileReader(_filePart, _offset + offset, size));
 }
 
 } // zim

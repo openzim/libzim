@@ -34,6 +34,7 @@ common_sources = [
     'fileheader.cpp',
     'fileimpl.cpp',
     'file_compound.cpp',
+    'file_part.cpp',
     'file_reader.cpp',
     'item.cpp',
     'blob.cpp',
@@ -75,7 +76,7 @@ if target_machine.system() == 'freebsd'
 endif
 
 if xapian_dep.found()
-    if not without_writer 
+    if not without_writer
         xapian_sources += xapian_writer_sources
     endif
     sources += xapian_sources

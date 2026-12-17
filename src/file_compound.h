@@ -43,19 +43,17 @@ struct Range {
   const offset_t max;
 };
 
-struct less_range
+class LIBZIM_PRIVATE_API FileCompound
 {
-  bool operator()(const Range& lhs, const Range& rhs) const {
-    return lhs.min < rhs.min && lhs.max <= rhs.min;
-  }
-};
+  public:
+    typedef std::shared_ptr<FilePart> FilePartPtr;
+    typedef std::pair<Range, FilePartPtr> RangeAndPart;
 
-class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_range> {
-    typedef std::map<Range, FilePart*, less_range> ImplType;
+  private: // types
+    typedef std::vector<RangeAndPart> ImplType;
 
   public: // types
-    typedef const_iterator PartIterator;
-    typedef std::pair<PartIterator, PartIterator> PartRange;
+    typedef ImplType::const_iterator PartIterator;
     enum class MultiPartToken { Multi };
 
   public: // functions
@@ -69,35 +67,18 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
     explicit FileCompound(const std::vector<FdInput>& fds);
 #endif
 
-    ~FileCompound();
+    FileCompound(const FileCompound& ) = delete;
+    void operator=(const FileCompound& ) = delete;
 
-    using ImplType::begin;
-    using ImplType::end;
+    PartIterator begin() const { return _impl.begin(); }
+    PartIterator end() const   { return _impl.end(); }
 
     const std::string& filename() const { return _filename; }
     zsize_t fsize() const { return _fsize; };
-    time_t getMTime() const;
-    bool fail() const { return empty(); };
-    bool is_multiPart() const { return size() > 1; };
+    bool fail() const { return _impl.empty(); };
+    bool is_multiPart() const { return _impl.size() > 1; };
 
-    PartIterator locate(offset_t offset) const {
-      const PartIterator partIt = lower_bound(Range(offset, offset));
-      ASSERT(partIt != end(), ==, true);
-      return partIt;
-    }
-
-    PartRange locate(offset_t offset, zsize_t size) const {
-      const Range queryRange(offset, offset+size);
-      // equal_range expects comparator to satisfy the `Compare` requirement.
-      // (ie `comp(a, b) == !comp(b, a)`) which is not the case for `less_range`
-      // If not satisfy, this is UB.
-      // Even if UB, stdlib's equal_range behaves "correctly".
-      // But libc++ (used in Apple, Android, ..) is not.
-      // In all case, we are triggering a UB and it is to us to not call equal_range.
-      // So let's use lower_bound and upper_bound which doesn't need such requirement.
-      // See https://stackoverflow.com/questions/67042750/should-setequal-range-return-pair-setlower-bound-setupper-bound
-      return {lower_bound(queryRange), upper_bound(queryRange)};
-    }
+    PartIterator locate(offset_t offset) const;
 
   private: // functions
     void addPart(FilePart* fpart);
@@ -105,7 +86,7 @@ class LIBZIM_PRIVATE_API FileCompound : private std::map<Range, FilePart*, less_
   private: // data
     std::string _filename;
     zsize_t _fsize;
-    mutable time_t mtime;
+    ImplType _impl;
 };
 
 

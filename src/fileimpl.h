@@ -104,6 +104,17 @@ namespace zim
       std::shared_ptr<XapianDb> mp_xapianDb;
       mutable std::mutex m_xapianDbCreationMutex;
       mutable std::atomic_bool m_xapianDbCreated;
+
+      // Loading the Xapian DB from a ZIM archive that was opened using a file
+      // descriptor is problematic since it involves a seek+read  (instead of
+      // pread()) operation on the file descriptor. As of now, it is the only
+      // place where a seek+read type of access to the underlying data is
+      // performed inside libzim and those seek+reads must not interfere with
+      // each other. This mutex is used to guard against such unsafe concurrent
+      // data accesses. Ideally, it should belong to FilePart and be locked
+      // only in the fd-based scenario, but for the time being a shortcut is
+      // taken.
+      mutable std::mutex m_xapianDatabaseInitializationMutex;
 #endif
 
     public:
@@ -118,15 +129,13 @@ namespace zim
 #endif
       ~FileImpl();
 
-      time_t getMTime() const;
-
       const std::string& getFilename() const   { return zimFile->filename(); }
+      std::string getPathOfArchivePart(size_t partIndex) const;
       const Fileheader& getFileheader() const  { return header; }
       zsize_t getFilesize() const;
       bool hasNewNamespaceScheme() const { return header.useNewNamespaceScheme(); }
       bool hasFrontArticlesIndex() const { return m_hasFrontArticlesIndex; }
 
-      FileCompound::PartRange getFileParts(offset_t offset, zsize_t size) const;
       std::shared_ptr<const Dirent> getDirent(entry_index_t idx) const;
       std::shared_ptr<const Dirent> getDirentByTitle(title_index_t idx) const;
       entry_index_t getIndexByTitle(title_index_t idx) const;
@@ -145,6 +154,7 @@ namespace zim
       cluster_index_t getCountClusters() const       { return cluster_index_t(header.getClusterCount()); }
       offset_t getClusterOffset(cluster_index_t idx) const;
       offset_t getBlobOffset(cluster_index_t clusterIdx, blob_index_t blobIdx) const;
+      ArchiveDataFragmentRef getArchiveDataFragmentRef(cluster_index_t clusterIdx, blob_index_t blobIdx) const;
       ItemDataDirectAccessInfo getDirectAccessInformation(cluster_index_t clusterIdx, blob_index_t blobIdx) const;
 
       entry_index_t getNamespaceBeginOffset(char ch) const;
@@ -176,6 +186,7 @@ namespace zim
 #ifdef ENABLE_XAPIAN
       std::shared_ptr<XapianDb> loadXapianDb();
       std::shared_ptr<XapianDb> getXapianDb();
+      bool getXapianDatabase(ArchiveDataFragmentRef adfr, Xapian::Database& database);
 #endif
   private:
       FileImpl(std::shared_ptr<FileCompound> zimFile, OpenConfig openConfig);

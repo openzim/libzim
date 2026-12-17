@@ -941,10 +941,19 @@ TEST_F(ZimArchive, multipart)
 
   ASSERT_EQ(nonSplittedZims.size(), splittedZims.size()) << "We must have same number of zim files. (This is a test data issue)";
   for(auto i=0UL; i < nonSplittedZims.size(); i++) {
-    const zim::Archive archive1(nonSplittedZims[i].path);
-    const zim::Archive archive2(splittedZims[i].path);
+    const auto singlePieceZimFilePath = nonSplittedZims[i].path;
+    const auto multiPieceZimFilePath = splittedZims[i].path;
+    const zim::Archive archive1(singlePieceZimFilePath);
+    const zim::Archive archive2(multiPieceZimFilePath);
     ASSERT_FALSE(archive1.isMultiPart());
     ASSERT_TRUE (archive2.isMultiPart());
+
+    EXPECT_EQ(archive1.getPathOfArchivePart(0), singlePieceZimFilePath);
+    EXPECT_THROW(archive1.getPathOfArchivePart(1), std::out_of_range);
+    EXPECT_EQ(archive2.getPathOfArchivePart(0), multiPieceZimFilePath + "aa");
+    EXPECT_EQ(archive2.getPathOfArchivePart(1), multiPieceZimFilePath + "ab");
+    EXPECT_EQ(archive2.getPathOfArchivePart(2), multiPieceZimFilePath + "ac");
+    EXPECT_THROW(archive2.getPathOfArchivePart(3), std::out_of_range);
 
     checkEquivalence(archive1, archive2);
   }
@@ -957,9 +966,15 @@ TEST_F(ZimArchive, multipart)
 #include <io.h>
 #undef min
 #undef max
-# define OPEN_READ_ONLY(path) _open((path).c_str(), _O_RDONLY)
+# define OPEN_READ_ONLY(path) _open((path).c_str(), _O_RDONLY|_O_BINARY)
+# define PREAD(fd, dest, size, offset)  \
+  {                                     \
+    _lseek(fd, offset, SEEK_SET);       \
+    _read(fd, dest, size);              \
+  }
 #else
 # define OPEN_READ_ONLY(path) open((path).c_str(), O_RDONLY)
+# define PREAD(fd, dest, size, offset) pread(fd, dest, size, offset)
 #endif
 
 #ifndef _WIN32
@@ -1046,15 +1061,31 @@ TEST_F(ZimArchive, checksumOfMultipartZim)
 
 
 #if WITH_TEST_DATA
-zim::Blob readItemData(const zim::ItemDataDirectAccessInfo& dai, zim::size_type size)
+
+std::shared_ptr<char> makeBlobBuffer(size_t size)
 {
-  zim::DEFAULTFS::FD fd(zim::DEFAULTFS::openFile(dai.filename));
-  std::shared_ptr<char> data(new char[size], std::default_delete<char[]>());
-  fd.readAt(data.get(), zim::zsize_t(size), zim::offset_t(dai.offset));
-  return zim::Blob(data, size);
+  return std::shared_ptr<char>(new char[size], std::default_delete<char[]>());
 }
 
-TEST_F(ZimArchive, getDirectAccessInformation)
+zim::Blob getBytes(zim::FdInput fdInput, zim::ArchiveDataFragmentRef adfr)
+{
+  const auto data = makeBlobBuffer(adfr.size);
+  PREAD(fdInput.fd, data.get(), adfr.size, fdInput.offset + adfr.offset);
+  return zim::Blob(data, adfr.size);
+}
+
+zim::Blob getBytes(int sysfd, zim::ArchiveDataFragmentRef adfr)
+{
+  const zim::FdInput fdInput(sysfd, 0, adfr.offset + adfr.size);
+  return getBytes(fdInput, adfr);
+}
+
+zim::Blob getBytes(std::string fname, zim::ArchiveDataFragmentRef adfr)
+{
+  return getBytes(OPEN_READ_ONLY(fname), adfr);
+}
+
+TEST_F(ZimArchive, getDirectAccessInfo)
 {
   for(auto& testfile:getDataFilePath("small.zim")) {
     const zim::Archive archive(testfile.path);
@@ -1063,10 +1094,10 @@ TEST_F(ZimArchive, getDirectAccessInformation)
       if (!entry.isRedirect()) {
         const TestContext ctx{ {"entry", entry.getPath() } };
         const auto item = entry.getItem();
-        const auto dai = item.getDirectAccessInformation();
-        if ( dai.isValid() ) {
+        const auto adfr = item.getDirectAccessInfo();
+        if ( adfr.partIndex >= 0 ) {
           ++checkedItemCount;
-          EXPECT_EQ(item.getData(), readItemData(dai, item.getSize())) << ctx;
+          EXPECT_EQ(item.getData(), getBytes(testfile.path, adfr)) << ctx;
         }
       }
     }
@@ -1075,20 +1106,22 @@ TEST_F(ZimArchive, getDirectAccessInformation)
 }
 
 #ifndef _WIN32
-TEST_F(ZimArchive, getDirectAccessInformationInAnArchiveOpenedByFD)
+TEST_F(ZimArchive, getDirectAccessInfoInAnArchiveOpenedByFD)
 {
   for(auto& testfile:getDataFilePath("small.zim")) {
     const int fd = OPEN_READ_ONLY(testfile.path);
     const zim::Archive archive(fd);
+    EXPECT_EQ(archive.getPathOfArchivePart(0), "");
+    EXPECT_THROW(archive.getPathOfArchivePart(1), std::out_of_range);
     zim::entry_index_type checkedItemCount = 0;
     for ( auto entry : archive.iterEfficient() ) {
       if (!entry.isRedirect()) {
         const TestContext ctx{ {"entry", entry.getPath() } };
         const auto item = entry.getItem();
-        const auto dai = item.getDirectAccessInformation();
-        if ( dai.isValid() ) {
+        const auto adfr = item.getDirectAccessInfo();
+        if ( adfr.partIndex >= 0 ) {
           ++checkedItemCount;
-          EXPECT_EQ(item.getData(), readItemData(dai, item.getSize())) << ctx;
+          EXPECT_EQ(item.getData(), getBytes(fd, adfr)) << ctx;
         }
       }
     }
@@ -1096,7 +1129,7 @@ TEST_F(ZimArchive, getDirectAccessInformationInAnArchiveOpenedByFD)
   }
 }
 
-TEST_F(ZimArchive, getDirectAccessInformationFromEmbeddedArchive)
+TEST_F(ZimArchive, getDirectAccessInfoFromEmbeddedArchive)
 {
   auto normalZims = getDataFilePath("small.zim");
   auto embeddedZims = getDataFilePath("small.zim.embedded");
@@ -1105,16 +1138,19 @@ TEST_F(ZimArchive, getDirectAccessInformationFromEmbeddedArchive)
   for(auto i=0UL; i < normalZims.size(); i++) {
     const int fd = OPEN_READ_ONLY(embeddedZims[i].path);
     const auto size = zim::DEFAULTFS::openFile(normalZims[i].path).getSize();
-    const zim::Archive archive(zim::FdInput(fd, 8, size.v));
+    const zim::FdInput fdInput(fd, 8, size.v);
+    const zim::Archive archive(fdInput);
+    EXPECT_EQ(archive.getPathOfArchivePart(0), "");
+    EXPECT_THROW(archive.getPathOfArchivePart(1), std::out_of_range);
     zim::entry_index_type checkedItemCount = 0;
     for ( auto entry : archive.iterEfficient() ) {
       if (!entry.isRedirect()) {
         const TestContext ctx{ {"entry", entry.getPath() } };
         const auto item = entry.getItem();
-        const auto dai = item.getDirectAccessInformation();
-        if ( dai.isValid() ) {
+        const auto adfr = item.getDirectAccessInfo();
+        if ( adfr.partIndex >= 0 ) {
           ++checkedItemCount;
-          EXPECT_EQ(item.getData(), readItemData(dai, item.getSize())) << ctx;
+          EXPECT_EQ(item.getData(), getBytes(fdInput, adfr)) << ctx;
         }
       }
     }
@@ -1122,6 +1158,7 @@ TEST_F(ZimArchive, getDirectAccessInformationFromEmbeddedArchive)
   }
 }
 #endif // not _WIN32
+
 #endif // WITH_TEST_DATA
 
 } // unnamed namespace

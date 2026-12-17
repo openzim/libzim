@@ -85,7 +85,7 @@ makeFileReader(std::shared_ptr<const FileCompound> zimFile)
     return std::make_shared<MultiPartFileReader>(zimFile);
   } else {
     const auto& firstAndOnlyPart = zimFile->begin()->second;
-    return std::make_shared<FileReader>(firstAndOnlyPart->shareable_fhandle(), firstAndOnlyPart->offset(), firstAndOnlyPart->size());
+    return std::make_shared<FileReader>(firstAndOnlyPart, firstAndOnlyPart->offset(), firstAndOnlyPart->size());
   }
 }
 
@@ -165,6 +165,44 @@ private: // data
   GroupId minGroupId_;
   GroupId maxGroupId_;
 };
+
+#ifdef ENABLE_XAPIAN
+#ifdef _WIN32
+#include <io.h>
+#undef min
+#undef max
+# define LSEEK _lseeki64
+#else
+# define LSEEK lseek
+#endif
+
+int getFd(const FilePart& filePart)
+{
+  if ( !filePart.filename().empty() )
+    return DEFAULTFS::openFile(filePart.filename()).release();
+
+#ifndef _WIN32
+  const int fd = filePart.fhandle().getNativeHandle();
+  if ( fd != -1 )
+    return FilePart::dupFd(fd);
+#endif
+
+  return -1;
+}
+
+int getPositionedFd(const FilePart& filePart, offset_type offset)
+{
+    const int fd = getFd(filePart);
+    if ( fd == -1 )
+      throw std::runtime_error("Failed to obtain a file descriptor");
+
+    const offset_type fullOffset = filePart.offset().v + offset;
+    if (LSEEK(fd, fullOffset, SEEK_SET) != -1)
+      return fd;
+
+    throw std::runtime_error(std::string("lseek() error: ") + strerror(errno));
+}
+#endif // ENABLE_XAPIAN
 
 } //unnamed namespace
 
@@ -419,12 +457,6 @@ private: // data
     return m_byTitleDirentLookup->find(ns, title);
   }
 
-  FileCompound::PartRange
-  FileImpl::getFileParts(offset_t offset, zsize_t size) const
-  {
-    return zimFile->locate(offset, size);
-  }
-
   std::shared_ptr<const Dirent> FileImpl::getDirent(entry_index_t idx) const
   {
     return mp_pathDirentAccessor->getDirent(idx);
@@ -644,10 +676,6 @@ private: // data
     return true;
   }
 
-  time_t FileImpl::getMTime() const {
-    return zimFile->getMTime();
-  }
-
   zim::zsize_t FileImpl::getFilesize() const {
     return zimReader->size();
   }
@@ -825,26 +853,51 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     mp_pathDirentAccessor->setMaxCacheSize(nbDirents);
   }
 
-  ItemDataDirectAccessInfo FileImpl::getDirectAccessInformation(cluster_index_t clusterIdx, blob_index_t blobIdx) const
+  ArchiveDataFragmentRef FileImpl::getArchiveDataFragmentRef(cluster_index_t clusterIdx, blob_index_t blobIdx) const
   {
     auto cluster = getCluster(clusterIdx);
     if (cluster->isCompressed()) {
-      return ItemDataDirectAccessInfo();
+      return {};
     }
 
     auto full_offset = getBlobOffset(clusterIdx, blobIdx);
 
-    auto part_its = getFileParts(full_offset, zsize_t(cluster->getBlobSize(blobIdx)));
-    auto first_part = part_its.first;
-    if (++part_its.first != part_its.second) {
+    const auto partIt = zimFile->locate(full_offset);
+    assert( partIt != zimFile->end() );
+
+    const auto range = partIt->first;
+    const zsize_t blob_size(cluster->getBlobSize(blobIdx));
+    if ( full_offset.v + blob_size.v > range.max.v ) {
      // The content is split on two parts. We cannot have direct access
-      return ItemDataDirectAccessInfo();
+      return {};
     }
-    auto range = first_part->first;
-    auto part = first_part->second;
     const offset_type logical_local_offset(full_offset - range.min);
-    const auto physical_local_offset = logical_local_offset + part->offset().v;
-    return ItemDataDirectAccessInfo(part->filename(), physical_local_offset);
+    const int32_t part_index = partIt - zimFile->begin();
+    return {part_index, logical_local_offset, blob_size.v};
+  }
+
+  ItemDataDirectAccessInfo FileImpl::getDirectAccessInformation(cluster_index_t clusterIdx, blob_index_t blobIdx) const
+  {
+    const auto adfr = getArchiveDataFragmentRef(clusterIdx, blobIdx);
+    if ( adfr.partIndex < 0 ) {
+      return ItemDataDirectAccessInfo{};
+    }
+    const auto partIt = zimFile->begin() + adfr.partIndex;
+    const FilePart& part = *partIt->second;
+    const offset_type logical_local_offset = adfr.offset;
+    const auto physical_local_offset = logical_local_offset + part.offset().v;
+    return ItemDataDirectAccessInfo(part.filename(), physical_local_offset);
+  }
+
+  std::string FileImpl::getPathOfArchivePart(size_t partIndex) const
+  {
+    const size_t partCount = zimFile->end() - zimFile->begin();
+    if ( partIndex >= partCount )
+      throw std::out_of_range("ZIM archive part index out of range");
+
+    const auto partIt = zimFile->begin() + partIndex;
+    const FilePart& part = *partIt->second;
+    return part.filename();
   }
 
   Blob FileImpl::getBlob(const Dirent& dirent, offset_t offset) const
@@ -862,6 +915,31 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
   }
 
 #ifdef ENABLE_XAPIAN
+  bool FileImpl::getXapianDatabase(ArchiveDataFragmentRef accessInfo, Xapian::Database& database) {
+    const auto& filePartIt = zimFile->begin() + accessInfo.partIndex;
+    const FilePart& filePart = *filePartIt->second;
+
+    try {
+        // XXX: Ideally, the mutex should be per FilePart and locked
+        // XXX: only in the fd-based scenario.
+        std::lock_guard<std::mutex> lock(m_xapianDatabaseInitializationMutex);
+        const int fd = getPositionedFd(filePart, accessInfo.offset);
+        database = Xapian::Database(fd);
+    } catch( Xapian::DatabaseError& e) {
+        std::cerr << "Something went wrong opening xapian database for zimfile "
+                  << getFilename() << std::endl;
+        std::cerr << "error = " << e.get_msg() << std::endl;
+        return false;
+    } catch( const std::runtime_error& e) {
+        std::cerr << "Something went wrong opening xapian database for zimfile "
+                  << getFilename() << std::endl;
+        std::cerr << "error = " << e.what() << std::endl;
+        return false;
+    }
+
+    return true;
+  }
+
   std::shared_ptr<XapianDb> FileImpl::loadXapianDb() {
     FileImpl::FindxResult r;
     r = m_direntLookup->find('X', "fulltext/xapian");
@@ -875,13 +953,13 @@ bool checkTitleListing(const IndirectDirentAccessor& accessor, entry_index_type 
     if (xapianDirent->isRedirect()) {
       return nullptr;
     }
-    auto accessInfo = getDirectAccessInformation(xapianDirent->getClusterNumber(), xapianDirent->getBlobNumber());
-    if (!accessInfo.isValid()) {
+    auto accessInfo = getArchiveDataFragmentRef(xapianDirent->getClusterNumber(), xapianDirent->getBlobNumber());
+    if (accessInfo.partIndex < 0) {
       return nullptr;
     }
 
     Xapian::Database xapianDatabase;
-    if (!getDbFromAccessInfo(accessInfo, xapianDatabase)) {
+    if (!getXapianDatabase(accessInfo, xapianDatabase)) {
       return nullptr;
     }
 

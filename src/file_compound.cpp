@@ -21,6 +21,7 @@
 #include "file_compound.h"
 
 #include <errno.h>
+#include <algorithm>
 #include <stdexcept>
 #include <string.h>
 #include <sys/stat.h>
@@ -43,12 +44,22 @@ bool endsWith(const std::string& str, const std::string& suffix)
   return n > suffix.size() && str.substr(n-suffix.size()) == suffix;
 }
 
+typedef FileCompound::RangeAndPart RangeAndPart;
+
+struct ComparePartRanges
+{
+  bool operator()(const RangeAndPart& lhs, const RangeAndPart& rhs) const
+  {
+    return lhs.first.min < rhs.first.min && lhs.first.max <= rhs.first.min;
+  }
+};
+
 } // unnamed namespace
 
 void FileCompound::addPart(FilePart* fpart)
 {
   const Range newRange(offset_t(_fsize.v), offset_t((_fsize+fpart->size()).v));
-  emplace(newRange, fpart);
+  _impl.push_back({newRange, FilePartPtr(fpart)});
   _fsize += fpart->size();
 }
 
@@ -65,7 +76,7 @@ std::shared_ptr<FileCompound> FileCompound::openSinglePieceOrSplitZimFile(const 
     fileCompound = std::make_shared<FileCompound>(filename, FileCompound::MultiPartToken::Multi);
   }
 
-  if (fileCompound->empty()) {
+  if (fileCompound->fail()) {
     // We haven't found any part
     throw std::runtime_error(Formatter() << "Error opening "
                              << (multi_parts_asked ? "as a split " : "")
@@ -129,33 +140,11 @@ FileCompound::FileCompound(const std::vector<FdInput>& fds):
 }
 #endif
 
-FileCompound::~FileCompound() {
-  for(auto it=begin(); it!=end(); it++) {
-    auto filepart = it->second;
-    delete filepart;
-  }
-}
-
-time_t FileCompound::getMTime() const {
-  if (mtime || empty())
-    return mtime;
-
-  const char* fname = begin()->second->filename().c_str();
-
-  #if defined(HAVE_STAT64) && ! defined(__APPLE__)
-    struct stat64 st;
-    int ret = ::stat64(fname, &st);
-  #else
-    struct stat st;
-    int ret = ::stat(fname, &st);
-  #endif
-  if (ret != 0)
-    throw std::runtime_error(Formatter() << "stat failed with errno " << errno
-                                          << " : " << strerror(errno));
-
-  mtime = st.st_mtime;
-
-  return mtime;
+FileCompound::PartIterator FileCompound::locate(offset_t offset) const {
+  const RangeAndPart q{Range(offset, offset), nullptr};
+  const auto partIt = std::lower_bound(begin(), end(), q, ComparePartRanges());
+  ASSERT(partIt != end(), ==, true);
+  return partIt;
 }
 
 } // zim
