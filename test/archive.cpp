@@ -273,6 +273,10 @@ TEST_F(ZimArchive, outOfRangeClusterNumberInDirent)
   zim::writer::Creator creator;
   creator.startZimCreation(temp.path());
   creator.addItem(std::make_shared<TestItem>("foo"));
+  // A second entry left in cluster 0 makes the grouping span the whole
+  // 32-bit range once foo's cluster number is patched, so the group count
+  // wraps to zero and foo is written past the end of the boundaries vector.
+  creator.addItem(std::make_shared<TestItem>("bar"));
   creator.finishZimCreation();
 
   const zim::entry_index_type fooIndex = zim::Archive(temp.path()).getEntryByPath("foo").getIndex();
