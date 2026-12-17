@@ -511,6 +511,8 @@ int getPositionedFd(const FilePart& filePart, offset_type offset)
       } else {
         // If it is a classic article, get the clusterNumber (at offset 8)
         auto clusterNumber = zimReader->read_uint<zim::cluster_index_type>(indexOffset+offset_t(8));
+        if (clusterNumber >= getCountClusters().v)
+          throw ZimFileFormatError("cluster index out of range");
         g.add(clusterNumber);
       }
     }
