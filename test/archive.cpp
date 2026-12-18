@@ -201,7 +201,7 @@ TEST_F(ZimArchive, openCreatedArchive)
   ASSERT_EQ(archive.getAllEntryCount(), ALL_ENTRY_COUNT);
 #undef ALL_ENTRY_COUNT
   ASSERT_EQ(archive.getEntryCount(), 3U);
-  ASSERT_EQ(archive.getArticleCount(), 1U);
+  ASSERT_EQ(archive.getArticleCount(), 2U);
   ASSERT_EQ(archive.getUuid(), uuid);
   ASSERT_EQ(archive.getMetadataKeys(), std::vector<std::string>({"Counter", "Illustration_48x48@1", "Illustration_96x96@1", "Title"}));
   ASSERT_EQ(archive.getIllustrationInfos(), zim::Archive::IllustrationInfos({
@@ -265,6 +265,69 @@ TEST_F(ZimArchive, openCreatedArchive)
   ASSERT_THROW(archive.getEntryByPath("non/existent/path"), zim::EntryNotFound);
   ASSERT_THROW(archive.getEntryByPath("C/non/existent/path"), zim::EntryNotFound);
   ASSERT_THROW(archive.getEntryByPathWithNamespace('C', "non/existent/path"), zim::EntryNotFound);
+}
+
+TEST_F(ZimArchive, articleCountIgnoresRedirectionsAndAliases)
+{
+  TempFile temp("zimfile");
+  const zim::writer::Hints frontArticle{{zim::writer::FRONT_ARTICLE, 1}};
+
+  zim::writer::Creator creator;
+  creator.startZimCreation(temp.path());
+  creator.addItem(std::make_shared<TestItem>("foo", "text/html", "Foo", "FooContent", IsFrontArticle::YES));
+  creator.addItem(std::make_shared<TestItem>("bar", "text/html;raw=true", "Bar", "BarContent", IsFrontArticle::YES));
+  creator.addItem(std::make_shared<TestItem>("doc", "application/pdf", "Doc", "DocContent", IsFrontArticle::YES));
+  creator.addRedirection("foo_redirect", "Foo redirection", "foo", frontArticle);
+  creator.addRedirection("bar_redirect", "Bar redirection", "bar", frontArticle);
+  creator.addAlias("foo_alias", "Foo alias", "foo", frontArticle);
+  creator.finishZimCreation();
+
+  const zim::Archive archive(temp.path());
+  ASSERT_EQ(archive.getMetadata("Counter"), "application/pdf=1;text/html=2");
+  ASSERT_EQ(archive.getArticleCount(), 2U);
+
+  // All front entries must still be listed, whatever the article count is.
+  ASSERT_EQ(archive.iterByTitle().size(), 6);
+}
+
+TEST_F(ZimArchive, articleCountWithoutHtmlItem)
+{
+  TempFile temp("zimfile");
+
+  zim::writer::Creator creator;
+  creator.startZimCreation(temp.path());
+  creator.addItem(std::make_shared<TestItem>("doc1", "application/pdf", "Doc1", "Doc1Content", IsFrontArticle::YES));
+  creator.addItem(std::make_shared<TestItem>("doc2", "application/pdf", "Doc2", "Doc2Content", IsFrontArticle::YES));
+  creator.addItem(std::make_shared<TestItem>("style", "text/css", "", "StyleContent", IsFrontArticle::NO));
+  creator.finishZimCreation();
+
+  // No HTML item in the Counter, fallback on the number of front articles.
+  const zim::Archive archive(temp.path());
+  ASSERT_EQ(archive.getMetadata("Counter"), "application/pdf=2;text/css=1");
+  ASSERT_EQ(archive.getArticleCount(), 2U);
+}
+
+TEST_F(ZimArchive, articleCountWithoutCounter)
+{
+  TempFile temp("zimfile");
+
+  zim::writer::Creator creator;
+  creator.startZimCreation(temp.path());
+  creator.addItem(std::make_shared<TestItem>("foo", "text/html", "Foo", "FooContent", IsFrontArticle::YES));
+  creator.addItem(std::make_shared<TestItem>("bar", "text/html", "Bar", "BarContent", IsFrontArticle::NO));
+  creator.finishZimCreation();
+
+  // The creator always adds the Counter metadata, rename it to hide it.
+  std::ifstream in(temp.path(), std::ios::binary);
+  std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const auto counterPos = content.find("Counter");
+  ASSERT_NE(counterPos, std::string::npos);
+  content.replace(counterPos, 7, "Countes");
+  const auto tmpfile = makeTempFile("zim_file_without_counter", content);
+
+  const zim::Archive archive(tmpfile->path());
+  ASSERT_THROW(archive.getMetadata("Counter"), zim::EntryNotFound);
+  ASSERT_EQ(archive.getArticleCount(), 1U);
 }
 
 TEST_F(ZimArchive, outOfRangeClusterNumberInDirent)

@@ -323,14 +323,21 @@ namespace zim
 
       /** Return the number of articles in the archive.
        *
-       * The definition of "article" depends of the ZIM
-       * archive. Technically, this corresponds to all entries marked
-       * as ``FRONT_ARTICLE`` at ZIM creation time (usually the HTML
-       * pages).
+       * The value returned is based on the ZIM Metadata ``Counter``
+       * which gives the number of entries per MIME type. An "article" is
+       * an entry with a mimetype starting with ``text/html``.
        *
-       * On older archives (up to version 5 of the ZIM format), this
-       * corresponds to all ``text/html*`` entries as given by the ZIM
-       * Metadata ``Counter``.
+       * Redirections and aliases (see zim::writer::Creator::addAlias())
+       * are ignored.
+       *
+       * If ``Counter`` is missing or doesn't contain any ``text/html*``
+       * entry, this corresponds to all entries marked as
+       * ``FRONT_ARTICLE`` at ZIM creation time (including redirections
+       * and aliases).
+       *
+       * On older archives, without listing of the ``FRONT_ARTICLE``
+       * entries, ``Counter`` is always used if present. Otherwise, this
+       * corresponds to all entries in the namespace of the articles.
        *
        * @return the number of articles in the archive.
        */

@@ -108,19 +108,24 @@ namespace zim
 
   entry_index_type Archive::getArticleCount() const
   {
-    if (m_impl->hasFrontArticlesIndex()) {
-      return m_impl->getFrontEntryCount().v;
-    } else {
-      try {
-        return countMimeType(
-          getMetadata("Counter"),
-          [](const std::string& mimetype) { return mimetype.find("text/html") == 0; }
-        );
-      } catch(const EntryNotFound& e) {
+    // The front articles index also lists redirections (and any other kind of
+    // entry marked as FRONT_ARTICLE), so it is used only if the Counter
+    // metadata is missing or doesn't contain any HTML item.
+    try {
+      const auto htmlItemCount = countMimeType(
+        getMetadata("Counter"),
+        [](const std::string& mimetype) { return mimetype.find("text/html") == 0; }
+      );
+      if (htmlItemCount > 0 || !m_impl->hasFrontArticlesIndex()) {
+        return htmlItemCount;
+      }
+    } catch(const EntryNotFound& e) {
+      if (!m_impl->hasFrontArticlesIndex()) {
         const char articleNs = m_impl->hasNewNamespaceScheme() ? 'C' : 'A';
         return m_impl->getNamespaceEntryCount(articleNs).v;
       }
     }
+    return m_impl->getFrontEntryCount().v;
   }
 
   entry_index_type Archive::getMediaCount() const
