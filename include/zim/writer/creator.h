@@ -35,6 +35,62 @@ namespace zim
     class CreatorData;
 
     /**
+     * Configuration of the Xapian indexes written in a ZIM archive.
+     *
+     * Pass it to `Creator::configIndexing()`. A default constructed
+     * `IndexingConfig` gives the same result as not configuring indexing at
+     * all: a title index and no full-text index.
+     *
+     * The indexes are only created if libzim is compiled with Xapian support.
+     * Without it, these settings have no effect.
+     */
+    struct LIBZIM_API IndexingConfig
+    {
+      /**
+       * Whether to create a full-text index of the content (default: false).
+       *
+       * Only items whose `getIndexData()` returns data to index are added
+       * to it. By default this is the case for items with a `text/html`
+       * mimetype.
+       *
+       * The full-text index is used by `zim::Searcher`.
+       */
+      bool fulltextIndex = false;
+
+      /**
+       * Whether to create a title index (default: true).
+       *
+       * The titles of all front articles (items and redirections added with
+       * the `FRONT_ARTICLE` hint) are added to it.
+       *
+       * The title index is used by `zim::SuggestionSearcher`. Without it,
+       * suggestions fall back to a much more limited search on the title
+       * listing: titles must start with the query, and the match is case
+       * and diacritics sensitive. Redirections pointing to the same entry
+       * are no longer merged into a single result.
+       *
+       * Keep the default unless you know that the readers of your ZIM files
+       * don't need title suggestions (for example because they build their
+       * own title index), and the index takes too much space.
+       */
+      bool titleIndex = true;
+
+      /**
+       * Language of the content, used by both the full-text and the title
+       * indexes (default: empty).
+       *
+       * Give an ISO 639-1 code (such as "en") or an ISO 639-3 code (such as
+       * "eng", the format of the `Language` metadata). Both select the same
+       * stemmer. Stop words are only removed when an ISO 639-1 code is given
+       * and libzim has a stop word list for that language.
+       *
+       * With an empty or unknown language, words are indexed without
+       * stemming and without stop word removal.
+       */
+      std::string language;
+    };
+
+    /**
      * A ZIM file should be created via `Creator` as follows:
      *
      * 1. Instantiate the `Creator` object.
@@ -125,13 +181,35 @@ namespace zim
         Creator& configClusterSize(zim::size_type targetSize);
 
         /**
-         * Configure the fulltext indexing feature.
+         * Configure the Xapian indexes (full-text and title) to create.
          *
-         * @param indexing True if we must fulltext index the content.
-         * @param language Language to use for the indexation.
+         * Without a call to this method, the archive gets a title index
+         * and no full-text index, as with a default constructed
+         * `IndexingConfig`.
+         *
+         * Must be called before `startZimCreation()`.
+         *
+         * @param config The indexes to create and the language of the content.
          * @return a reference to itself.
          */
-        Creator& configIndexing(bool indexing, const std::string& language);
+        Creator& configIndexing(const IndexingConfig& config);
+
+        /**
+         * Configure the full-text indexing.
+         *
+         * @deprecated Use `configIndexing(const IndexingConfig&)` instead.
+         *
+         * Same as calling `configIndexing(const IndexingConfig&)` with
+         * `fulltextIndex = indexing`, `titleIndex = true` and
+         * `language = language`. Whatever the value of `indexing`, the title
+         * index is created.
+         *
+         * @param indexing Whether to create a full-text index.
+         * @param language Language of the content, used by both the full-text
+         *                 and the title indexes.
+         * @return a reference to itself.
+         */
+        DEPRECATED Creator& configIndexing(bool indexing, const std::string& language);
 
         /**
          * Set the number of thread to use for the internal worker.
@@ -313,6 +391,9 @@ namespace zim
         bool m_verbose = false;
         Compression m_compression = Compression::Zstd;
         bool m_withIndex = false;
+        // Placed right after m_withIndex, in what was padding before
+        // m_clusterSize, so that the size and layout of Creator don't change.
+        bool m_withTitleIndex = true;
         size_t m_clusterSize;
         std::string m_indexingLanguage;
         unsigned m_nbWorkers = 4;

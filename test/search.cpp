@@ -33,6 +33,7 @@ namespace
 
 using zim::unittests::TempZimArchive;
 using zim::unittests::TestItem;
+using zim::unittests::fulltextIndexing;
 
 std::vector<std::string> getSnippet(const zim::Archive archive, std::string query, int range) {
   zim::Searcher searcher(archive);
@@ -59,7 +60,7 @@ TEST(Search, indexFullPath)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Test Article", "This is a test article");
@@ -91,7 +92,7 @@ TEST(Search, noPreloadXapianDb)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("testPath", "text/html", "Test Article", "This is a test article"));
 
@@ -119,7 +120,7 @@ TEST(Search, fulltextSnippet)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Test Article", "this is the content of a random paragraph without any context");
   creator.addItem(item);
@@ -145,7 +146,7 @@ TEST(Search, multiSearch)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. temp0"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. For article1."));
@@ -212,7 +213,9 @@ TEST(Search, noFTIndex)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(false, "en");
+  zim::writer::IndexingConfig indexingConfig;
+  indexingConfig.language = "en";
+  creator.configIndexing(indexingConfig);
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. temp0"));
 
@@ -232,7 +235,7 @@ TEST(Search, noStemming)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "nostem");
+  creator.configIndexing(fulltextIndexing("nostem"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. temp0"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. For article1."));
@@ -260,7 +263,7 @@ TEST(Search, geoQuery)
 
   std::string content = R"(<html><head><meta name="keywords" content="some keyword important"><meta name="geo.position" content="45.000;10.000"></head><body>Test geoquery</body><html>)";
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article", content));
 
@@ -286,7 +289,7 @@ TEST(Search, CJK)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "zh");
+  creator.configIndexing(fulltextIndexing("zh"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. 平方"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. 平方根"));
@@ -327,7 +330,7 @@ TEST(Search, accents)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "nostem");
+  creator.configIndexing(fulltextIndexing("nostem"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a tèst articlé. temp0"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. For article1."));
