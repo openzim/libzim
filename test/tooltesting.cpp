@@ -93,6 +93,15 @@ namespace {
     ASSERT_EQ(zim::stripMimeParameters(";"), "");
   }
 
+  TEST(Tools, readValuesmap) {
+    const std::map<std::string, int> expected = {{"title", 0}, {"wordcount", 1}};
+    ASSERT_EQ(zim::read_valuesmap("title:0;wordcount:1"), expected);
+    ASSERT_EQ(zim::read_valuesmap(""), (std::map<std::string, int>()));
+
+    // Malformed entries are skipped
+    ASSERT_EQ(zim::read_valuesmap("title:0;bogus;wordcount:1"), expected);
+  }
+
 #if defined(ENABLE_XAPIAN)
   TEST(Tools, removeAccents) {
     ASSERT_EQ(zim::removeAccents("bépoàǹ"), "bepoan");
