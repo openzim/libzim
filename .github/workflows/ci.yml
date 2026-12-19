@@ -33,7 +33,7 @@ jobs:
             arch_name: x86-apple-ios-simulator
             run_test: false
             without_writer: true
-    runs-on: macos-26
+    runs-on: macos-27
 
     steps:
       - name: Harden Runner
