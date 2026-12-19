@@ -35,6 +35,7 @@ namespace
 using zim::unittests::TempZimArchive;
 using zim::unittests::TestItem;
 using zim::unittests::IsFrontArticle;
+using zim::unittests::fulltextIndexing;
 
 
 class TestIndexData : public zim::writer::IndexData {
@@ -72,7 +73,7 @@ TEST(IndexCriteria, defaultIndexingBaseOnMimeType)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   creator.addItem(
@@ -101,7 +102,7 @@ TEST(IndexCriteria, specificIndexData)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   // Html content is indexed by default
