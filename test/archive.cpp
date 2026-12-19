@@ -1058,15 +1058,24 @@ TEST_F(ZimArchive, multipart)
 #undef min
 #undef max
 # define OPEN_READ_ONLY(path) _open((path).c_str(), _O_RDONLY|_O_BINARY)
-# define PREAD(fd, dest, size, offset)  \
-  {                                     \
-    _lseek(fd, offset, SEEK_SET);       \
-    _read(fd, dest, size);              \
-  }
 #else
 # define OPEN_READ_ONLY(path) open((path).c_str(), O_RDONLY)
-# define PREAD(fd, dest, size, offset) pread(fd, dest, size, offset)
 #endif
+
+// Reads directly from the file descriptor (bypassing libzim) and returns the
+// number of bytes actually read (0 on error).
+size_t readAt(int fd, char* dest, size_t size, zim::offset_type offset)
+{
+#ifdef _WIN32
+  if (_lseeki64(fd, offset, SEEK_SET) == -1) {
+    return 0;
+  }
+  const auto n = _read(fd, dest, static_cast<unsigned int>(size));
+#else
+  const auto n = pread(fd, dest, size, offset);
+#endif
+  return n < 0 ? 0 : static_cast<size_t>(n);
+}
 
 #ifndef _WIN32
 TEST_F(ZimArchive, openByFD)
@@ -1161,7 +1170,13 @@ std::shared_ptr<char> makeBlobBuffer(size_t size)
 zim::Blob getBytes(zim::FdInput fdInput, zim::ArchiveDataFragmentRef adfr)
 {
   const auto data = makeBlobBuffer(adfr.size);
-  PREAD(fdInput.fd, data.get(), adfr.size, fdInput.offset + adfr.offset);
+  const auto offset = fdInput.offset + adfr.offset;
+  const auto bytesRead = readAt(fdInput.fd, data.get(), adfr.size, offset);
+  if (bytesRead != adfr.size) {
+    throw std::runtime_error("Short read of " + std::to_string(bytesRead)
+        + " bytes instead of " + std::to_string(adfr.size)
+        + " at offset " + std::to_string(offset));
+  }
   return zim::Blob(data, adfr.size);
 }
 
