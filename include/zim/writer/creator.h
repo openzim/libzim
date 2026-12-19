@@ -35,6 +35,44 @@ namespace zim
     class CreatorData;
 
     /**
+     * Configuration of the Xapian indexes written in a ZIM archive.
+     *
+     * Pass it to `Creator::configIndexing()`. A default constructed
+     * `IndexingConfig` gives the same result as not configuring indexing at
+     * all: a title index and no full-text index.
+     *
+     * The indexes are only created if libzim is compiled with Xapian support.
+     * Without it, these settings have no effect.
+     */
+    struct LIBZIM_API IndexingConfig
+    {
+      /**
+       * Whether to create a full-text index of the content (default: false).
+       *
+       * Only items whose `getIndexData()` returns data to index are added
+       * to it. By default this is the case for items with a `text/html`
+       * mimetype.
+       *
+       * The full-text index is used by `zim::Searcher`.
+       */
+      bool fulltextIndex = false;
+
+      /**
+       * Language of the content, used by both the full-text and the title
+       * indexes (default: empty).
+       *
+       * Give an ISO 639-1 code (such as "en") or an ISO 639-3 code (such as
+       * "eng", the format of the `Language` metadata). Both select the same
+       * stemmer. Stop words are only removed when an ISO 639-1 code is given
+       * and libzim has a stop word list for that language.
+       *
+       * With an empty or unknown language, words are indexed without
+       * stemming and without stop word removal.
+       */
+      std::string language;
+    };
+
+    /**
      * A ZIM file should be created via `Creator` as follows:
      *
      * 1. Instantiate the `Creator` object.
@@ -125,10 +163,28 @@ namespace zim
         Creator& configClusterSize(zim::size_type targetSize);
 
         /**
-         * Configure the fulltext indexing feature.
+         * Configure the Xapian indexes to create.
          *
-         * @param indexing True if we must fulltext index the content.
-         * @param language Language to use for the indexation.
+         * Without a call to this method, the archive gets a title index
+         * and no full-text index, as with a default constructed
+         * `IndexingConfig`.
+         *
+         * Must be called before `startZimCreation()`.
+         *
+         * @param config The indexes to create and the language of the content.
+         * @return a reference to itself.
+         */
+        Creator& configIndexing(const IndexingConfig& config);
+
+        /**
+         * Configure the full-text indexing.
+         *
+         * Same as calling `configIndexing(const IndexingConfig&)` with
+         * `fulltextIndex = indexing` and `language = language`.
+         *
+         * @param indexing Whether to create a full-text index.
+         * @param language Language of the content, used by both the full-text
+         *                 and the title indexes.
          * @return a reference to itself.
          */
         Creator& configIndexing(bool indexing, const std::string& language);
