@@ -197,6 +197,8 @@ namespace zim
         /**
          * Configure the full-text indexing.
          *
+         * @deprecated Use `configIndexing(const IndexingConfig&)` instead.
+         *
          * Same as calling `configIndexing(const IndexingConfig&)` with
          * `fulltextIndex = indexing`, `titleIndex = true` and
          * `language = language`. Whatever the value of `indexing`, the title
@@ -207,7 +209,7 @@ namespace zim
          *                 and the title indexes.
          * @return a reference to itself.
          */
-        Creator& configIndexing(bool indexing, const std::string& language);
+        DEPRECATED Creator& configIndexing(bool indexing, const std::string& language);
 
         /**
          * Set the number of thread to use for the internal worker.
