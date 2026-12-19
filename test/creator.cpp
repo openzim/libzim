@@ -1213,9 +1213,16 @@ TEST(ZimCreator, indexingConfig)
   }
 }
 
-// `configIndexing(bool, language)` only controls the full-text index, the
-// title index is always created.
-TEST(ZimCreator, legacyConfigIndexing)
+// The deprecated `configIndexing(bool, language)` must keep its behaviour:
+// it only controls the full-text index, the title index is always created.
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable: 4996)
+#endif
+TEST(ZimCreator, deprecatedConfigIndexing)
 {
   for (const bool indexing : {false, true}) {
     SCOPED_TRACE("indexing=" + std::to_string(indexing));
@@ -1228,5 +1235,10 @@ TEST(ZimCreator, legacyConfigIndexing)
     checkIndexes(temp.path(), indexing, true);
   }
 }
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 } // unnamed namespace
