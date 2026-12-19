@@ -45,6 +45,7 @@ namespace
 
 using namespace zim;
 using zim::unittests::CapturedStdout;
+using zim::unittests::fulltextIndexing;
 
 #define ASSERT_REDIRECT_ENTRY(archive, path, title, targetPath) \
 {\
@@ -212,7 +213,7 @@ TEST(ZimCreator, createZim)
 
   writer::Creator creator;
   creator.setUuid(makeSafeUuid());
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.startZimCreation(tempPath);
   auto item = makeTestItem("foo", "Foo", "FooContent");
   EXPECT_NO_THROW(creator.addItem(item));
@@ -1086,7 +1087,9 @@ TEST(ZimCreator, titleIndexingOfDroppedEntries)
   writer::Creator c;
   c.setUuid(makeSafeUuid());
   c.startZimCreation(tempPath);
-  c.configIndexing(false, "eng");
+  writer::IndexingConfig indexingConfig;
+  indexingConfig.language = "eng";
+  c.configIndexing(indexingConfig);
 
   const zim::writer::Hints FRONT_ARTICLE{{zim::writer::FRONT_ARTICLE, 1}};
 

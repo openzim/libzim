@@ -47,6 +47,7 @@ using zim::unittests::getDataFilePath;
 using zim::unittests::TempFile;
 using zim::unittests::TestItem;
 using zim::unittests::IsFrontArticle;
+using zim::unittests::fulltextIndexing;
 
 class ZimArchive: public testing::Test {
   protected:
@@ -175,7 +176,7 @@ TEST_F(ZimArchive, openCreatedArchive)
 
   zim::writer::Creator creator;
   creator.setUuid(uuid);
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.startZimCreation(tempPath);
   auto item = std::make_shared<TestItem>("foo", "text/html", "Foo", "FooContent", IsFrontArticle::YES);
   creator.addItem(item);
