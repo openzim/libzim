@@ -1178,6 +1178,7 @@ TEST(ZimCreator, defaultIndexingConfig)
 {
   const writer::IndexingConfig config;
   EXPECT_FALSE(config.fulltextIndex);
+  EXPECT_TRUE(config.titleIndex);
   EXPECT_EQ(config.language, "");
 }
 
@@ -1191,17 +1192,21 @@ TEST(ZimCreator, noIndexingConfig)
 TEST(ZimCreator, indexingConfig)
 {
   for (const bool fulltextIndex : {false, true}) {
-    SCOPED_TRACE("fulltextIndex=" + std::to_string(fulltextIndex));
-    unittests::TempFile temp("zimfile");
+    for (const bool titleIndex : {false, true}) {
+      SCOPED_TRACE("fulltextIndex=" + std::to_string(fulltextIndex)
+                 + " titleIndex=" + std::to_string(titleIndex));
+      unittests::TempFile temp("zimfile");
 
-    writer::IndexingConfig config;
-    config.fulltextIndex = fulltextIndex;
-    config.language = "en";
-    createZimForIndexingTest(temp.path(), [&](writer::Creator& c) {
-      c.configIndexing(config);
-    });
+      writer::IndexingConfig config;
+      config.fulltextIndex = fulltextIndex;
+      config.titleIndex = titleIndex;
+      config.language = "en";
+      createZimForIndexingTest(temp.path(), [&](writer::Creator& c) {
+        c.configIndexing(config);
+      });
 
-    checkIndexes(temp.path(), fulltextIndex, true);
+      checkIndexes(temp.path(), fulltextIndex, titleIndex);
+    }
   }
 }
 
