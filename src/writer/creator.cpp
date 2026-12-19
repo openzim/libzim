@@ -302,6 +302,7 @@ Creator& Creator::configClusterSize(zim::size_type targetSize)
 Creator& Creator::configIndexing(const IndexingConfig& config)
 {
   m_withIndex = config.fulltextIndex;
+  m_withTitleIndex = config.titleIndex;
   m_indexingLanguage = config.language;
   return *this;
 }
@@ -323,7 +324,7 @@ Creator& Creator::configNbWorkers(unsigned nbWorkers)
 void Creator::startZimCreation(const std::string& filepath)
 {
   data = std::unique_ptr<CreatorData>(
-    new CreatorData(filepath, m_verbose, m_withIndex, m_indexingLanguage, m_compression, m_clusterSize)
+    new CreatorData(filepath, m_verbose, m_withIndex, m_withTitleIndex, m_indexingLanguage, m_compression, m_clusterSize)
   );
 
   for(unsigned i=0; i<m_nbWorkers; i++)
@@ -614,6 +615,7 @@ void Creator::checkError()
 CreatorData::CreatorData(const std::string& fname,
                                bool verbose,
                                bool withIndex,
+                               bool withTitleIndex,
                                std::string language,
                                Compression c,
                                size_t clusterSize)
@@ -624,6 +626,7 @@ CreatorData::CreatorData(const std::string& fname,
     tmpFileName(fname + ".tmp"),
     clusterSize(clusterSize),
     withIndex(withIndex),
+    withTitleIndex(withTitleIndex),
     indexingLanguage(language),
     verbose(verbose),
     nbRedirectItems(0),
@@ -990,6 +993,10 @@ void indexTitle(XapianIndexer& indexer, const Dirent& dirent)
 
 void CreatorData::indexTitles()
 {
+  if (!withTitleIndex) {
+    return;
+  }
+
   INFO("Index titles");
 #if defined(ENABLE_XAPIAN)
   const std::string tmpFilePath = zimName + "_title.idx";

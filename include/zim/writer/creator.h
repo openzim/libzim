@@ -58,6 +58,24 @@ namespace zim
       bool fulltextIndex = false;
 
       /**
+       * Whether to create a title index (default: true).
+       *
+       * The titles of all front articles (items and redirections added with
+       * the `FRONT_ARTICLE` hint) are added to it.
+       *
+       * The title index is used by `zim::SuggestionSearcher`. Without it,
+       * suggestions fall back to a much more limited search on the title
+       * listing: titles must start with the query, and the match is case
+       * and diacritics sensitive. Redirections pointing to the same entry
+       * are no longer merged into a single result.
+       *
+       * Keep the default unless you know that the readers of your ZIM files
+       * don't need title suggestions (for example because they build their
+       * own title index), and the index takes too much space.
+       */
+      bool titleIndex = true;
+
+      /**
        * Language of the content, used by both the full-text and the title
        * indexes (default: empty).
        *
@@ -163,7 +181,7 @@ namespace zim
         Creator& configClusterSize(zim::size_type targetSize);
 
         /**
-         * Configure the Xapian indexes to create.
+         * Configure the Xapian indexes (full-text and title) to create.
          *
          * Without a call to this method, the archive gets a title index
          * and no full-text index, as with a default constructed
@@ -180,7 +198,9 @@ namespace zim
          * Configure the full-text indexing.
          *
          * Same as calling `configIndexing(const IndexingConfig&)` with
-         * `fulltextIndex = indexing` and `language = language`.
+         * `fulltextIndex = indexing`, `titleIndex = true` and
+         * `language = language`. Whatever the value of `indexing`, the title
+         * index is created.
          *
          * @param indexing Whether to create a full-text index.
          * @param language Language of the content, used by both the full-text
@@ -369,6 +389,9 @@ namespace zim
         bool m_verbose = false;
         Compression m_compression = Compression::Zstd;
         bool m_withIndex = false;
+        // Placed right after m_withIndex, in what was padding before
+        // m_clusterSize, so that the size and layout of Creator don't change.
+        bool m_withTitleIndex = true;
         size_t m_clusterSize;
         std::string m_indexingLanguage;
         unsigned m_nbWorkers = 4;
