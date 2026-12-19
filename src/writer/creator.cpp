@@ -299,11 +299,19 @@ Creator& Creator::configClusterSize(zim::size_type targetSize)
   return *this;
 }
 
+Creator& Creator::configIndexing(const IndexingConfig& config)
+{
+  m_withIndex = config.fulltextIndex;
+  m_indexingLanguage = config.language;
+  return *this;
+}
+
 Creator& Creator::configIndexing(bool indexing, const std::string& language)
 {
-  m_withIndex = indexing;
-  m_indexingLanguage = language;
-  return *this;
+  IndexingConfig config;
+  config.fulltextIndex = indexing;
+  config.language = language;
+  return configIndexing(config);
 }
 
 Creator& Creator::configNbWorkers(unsigned nbWorkers)
