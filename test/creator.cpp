@@ -26,6 +26,7 @@
 #include <zim/item.h>
 #include <zim/tools.h>
 #include <zim/suggestion.h>
+#include <zim/search.h>
 
 #include "tools.h"
 #include "../src/file_compound.h"
@@ -45,6 +46,7 @@ namespace
 
 using namespace zim;
 using zim::unittests::CapturedStdout;
+using zim::unittests::fulltextIndexing;
 
 #define ASSERT_REDIRECT_ENTRY(archive, path, title, targetPath) \
 {\
@@ -1142,5 +1144,103 @@ TEST(ZimCreator, titleIndexingOfDroppedEntries)
   );
 }
 #endif // defined(ENABLE_XAPIAN)
+
+zim::Archive createZimWithIndexing(
+    const std::string& path,
+    std::function<void(writer::Creator&)> configure)
+{
+  writer::Creator c;
+  c.setUuid(makeSafeUuid());
+  configure(c);
+  c.startZimCreation(path);
+  c.addItem(makeTestItem("apple", "Apple pie", "<html><body>Baking an apple pie</body></html>"));
+  c.addItem(makeTestItem("applesauce", "Applesauce", "<html><body>Cooking apples</body></html>"));
+  c.addItem(makeTestItem("banana", "Banana bread", "<html><body>Baking a banana bread</body></html>"));
+  c.addRedirection("pie", "Apple tart", "apple", {{writer::FRONT_ARTICLE, 1}});
+  c.finishZimCreation();
+  return zim::Archive(path);
+}
+
+std::vector<std::string> getSuggestedPaths(const zim::Archive& archive,
+                                           const std::string& query)
+{
+  zim::SuggestionSearcher searcher(archive);
+  std::vector<std::string> paths;
+  for (const auto& entry : searcher.suggest(query).getResults(0, 10)) {
+    paths.push_back(entry.getPath());
+  }
+  std::sort(paths.begin(), paths.end());
+  return paths;
+}
+
+#if defined(ENABLE_XAPIAN)
+const bool XAPIAN = true;
+#else
+const bool XAPIAN = false;
+#endif
+
+TEST(ZimCreator, indexingDefault)
+{
+  unittests::TempFile temp("zimfile");
+  const auto archive = createZimWithIndexing(temp.path(), [](writer::Creator&) {});
+
+  EXPECT_EQ(archive.hasTitleIndex(), XAPIAN);
+  EXPECT_FALSE(archive.hasFulltextIndex());
+}
+
+TEST(ZimCreator, indexingConfig)
+{
+  for (const bool fulltextIndex : {false, true}) {
+    for (const bool titleIndex : {false, true}) {
+      SCOPED_TRACE(Formatter() << "fulltextIndex=" << fulltextIndex
+                               << " titleIndex=" << titleIndex);
+      unittests::TempFile temp("zimfile");
+      writer::IndexingConfig config;
+      config.fulltextIndex = fulltextIndex;
+      config.titleIndex = titleIndex;
+      config.language = "eng";
+      const auto archive = createZimWithIndexing(temp.path(), [&](writer::Creator& c) {
+        c.configIndexing(config);
+      });
+
+      EXPECT_EQ(archive.hasFulltextIndex(), fulltextIndex && XAPIAN);
+      EXPECT_EQ(archive.hasTitleIndex(), titleIndex && XAPIAN);
+
+#if defined(ENABLE_XAPIAN)
+      if (fulltextIndex) {
+        zim::Searcher searcher(archive);
+        // "baking" is stemmed into "bake", so English stemming is in effect.
+        EXPECT_EQ(searcher.search(zim::Query("bake")).getEstimatedMatches(), 2);
+      }
+      if (titleIndex) {
+        // Case insensitive and matching any word of the title, with the
+        // redirection collapsed into its target.
+        EXPECT_EQ(getSuggestedPaths(archive, "pie"),
+                  std::vector<std::string>({"apple"}));
+        continue;
+      }
+#endif
+      // Fallback on the title listing: case sensitive prefix match on the
+      // whole title.
+      EXPECT_EQ(getSuggestedPaths(archive, "Apple"),
+                std::vector<std::string>({"apple", "applesauce", "pie"}));
+      EXPECT_TRUE(getSuggestedPaths(archive, "pie").empty());
+    }
+  }
+}
+
+TEST(ZimCreator, indexingConfigIsReplacedByEachCall)
+{
+  unittests::TempFile temp("zimfile");
+  writer::IndexingConfig noIndex;
+  noIndex.titleIndex = false;
+  const auto archive = createZimWithIndexing(temp.path(), [&](writer::Creator& c) {
+    c.configIndexing(fulltextIndexing("eng"));
+    c.configIndexing(noIndex);
+  });
+
+  EXPECT_FALSE(archive.hasFulltextIndex());
+  EXPECT_FALSE(archive.hasTitleIndex());
+}
 
 } // unnamed namespace

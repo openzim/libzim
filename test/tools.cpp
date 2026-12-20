@@ -161,6 +161,14 @@ const std::vector<TestFile> getDataFilePath(const std::string& filename, const s
 }
 
 #ifndef LIBZIM_WITHOUT_WRITER
+zim::writer::IndexingConfig fulltextIndexing(const std::string& language)
+{
+  zim::writer::IndexingConfig config;
+  config.fulltextIndex = true;
+  config.language = language;
+  return config;
+}
+
 zim::Archive TempZimArchive::createZimFromTitles(std::vector<std::string> titles) {
   zim::writer::Creator creator;
   creator.configIndexing(true, "en");
