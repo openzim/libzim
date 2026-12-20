@@ -209,12 +209,14 @@ namespace zim
          * enabled. `language` is used by the title index too, even when
          * `indexing` is false.
          *
+         * @deprecated Use `configIndexing(const IndexingConfig&)`.
+         *
          * @param indexing Whether to write the full-text index.
          * @param language The language of the content (see
          *                 `IndexingConfig::language`).
          * @return a reference to itself.
          */
-        Creator& configIndexing(bool indexing, const std::string& language);
+        DEPRECATED Creator& configIndexing(bool indexing, const std::string& language);
 
         /**
          * Set the number of thread to use for the internal worker.

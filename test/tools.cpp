@@ -171,7 +171,7 @@ zim::writer::IndexingConfig fulltextIndexing(const std::string& language)
 
 zim::Archive TempZimArchive::createZimFromTitles(std::vector<std::string> titles) {
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(this->path());
 
   // add dummy items with given titles
@@ -189,7 +189,7 @@ zim::Archive TempZimArchive::createZimFromTitles(std::vector<std::string> titles
 
 zim::Archive TempZimArchive::createZimFromContent(std::vector<std::vector<std::string>> contents) {
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(this->path());
 
   // add dummy items with given titles

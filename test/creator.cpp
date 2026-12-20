@@ -214,7 +214,7 @@ TEST(ZimCreator, createZim)
 
   writer::Creator creator;
   creator.setUuid(makeSafeUuid());
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.startZimCreation(tempPath);
   auto item = makeTestItem("foo", "Foo", "FooContent");
   EXPECT_NO_THROW(creator.addItem(item));
@@ -1088,7 +1088,9 @@ TEST(ZimCreator, titleIndexingOfDroppedEntries)
   writer::Creator c;
   c.setUuid(makeSafeUuid());
   c.startZimCreation(tempPath);
-  c.configIndexing(false, "eng");
+  writer::IndexingConfig indexing;
+  indexing.language = "eng";
+  c.configIndexing(indexing);
 
   const zim::writer::Hints FRONT_ARTICLE{{zim::writer::FRONT_ARTICLE, 1}};
 
@@ -1242,5 +1244,36 @@ TEST(ZimCreator, indexingConfigIsReplacedByEachCall)
   EXPECT_FALSE(archive.hasFulltextIndex());
   EXPECT_FALSE(archive.hasTitleIndex());
 }
+
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable: 4996)
+#endif
+TEST(ZimCreator, deprecatedConfigIndexing)
+{
+  for (const bool indexing : {false, true}) {
+    SCOPED_TRACE(Formatter() << "indexing=" << indexing);
+    unittests::TempFile temp("zimfile");
+    writer::IndexingConfig noIndex;
+    noIndex.titleIndex = false;
+    const auto archive = createZimWithIndexing(temp.path(), [&](writer::Creator& c) {
+      c.configIndexing(noIndex);
+      // Replaces the whole configuration, so enables the title index again.
+      c.configIndexing(indexing, "eng");
+    });
+
+    EXPECT_EQ(archive.hasFulltextIndex(), indexing && XAPIAN);
+    // The title index is always written, whatever the value of `indexing`.
+    EXPECT_EQ(archive.hasTitleIndex(), XAPIAN);
+  }
+}
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 } // unnamed namespace
