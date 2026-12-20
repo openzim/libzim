@@ -1245,6 +1245,9 @@ TEST(ZimCreator, indexingConfigIsReplacedByEachCall)
   EXPECT_FALSE(archive.hasTitleIndex());
 }
 
+// The test below calls the deprecated configIndexing(bool, const std::string&)
+// on purpose, to check that it keeps its behaviour. Silence the deprecation
+// warning, which would otherwise break the build (werror is on).
 #if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
