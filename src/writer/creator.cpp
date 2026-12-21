@@ -987,11 +987,36 @@ void CreatorData::indexTitles()
   const std::string tmpFilePath = zimName + "_title.idx";
   XapianIndexer xi(tmpFilePath, indexingLanguage, IndexingMode::TITLE, true);
   xi.indexingPrelude();
-  for ( Dirent* const d : dirents ) {
-    if ( d->isFrontArticle() ) {
-      indexTitle(xi, *d);
+
+  size_t totalTitles = 0;
+  for (const Dirent* const d : dirents) {
+    if (d->isFrontArticle()) {
+      ++totalTitles;
     }
   }
+
+  size_t indexedTitles = 0;
+  time_t lastProgressTime = time(NULL);
+  const double progressIntervalSeconds = 5.0 * 60.0;
+
+  for (Dirent* const d : dirents) {
+    if (d->isFrontArticle()) {
+      indexTitle(xi, *d);
+      ++indexedTitles;
+
+      const time_t now = time(NULL);
+      if (totalTitles > 0 &&
+          difftime(now, lastProgressTime) >= progressIntervalSeconds) {
+        const int percent =
+            static_cast<int>((100.0 * indexedTitles) / totalTitles);
+        INFO("Index titles: " << indexedTitles << "/" << totalTitles
+             << " (" << percent << "%)"
+        );
+        lastProgressTime = now;
+      }
+    }
+  }
+
   xi.indexingPostlude();
 
   if (!xi.is_empty()) {
