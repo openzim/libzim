@@ -96,7 +96,9 @@ namespace {
 
 #if defined(ENABLE_XAPIAN)
   TEST(Tools, removeAccents) {
+    using namespace std::string_literals;
     ASSERT_EQ(zim::removeAccents("bépoàǹ"), "bepoan");
+    EXPECT_EQ(zim::removeAccents("É\0À"s), "e\0a"s);
     std::ostringstream ss;
     // Create 2 and half batches (3 boundaries) of 4kb.
     // Each boundary has its property:
@@ -163,7 +165,16 @@ namespace {
       }
       return true;
     };
-    auto worker = std::async(std::launch::async, checkAccents);
+
+    std::promise<void> workerReady, start;
+    auto ready = workerReady.get_future();
+    auto worker = std::async(std::launch::async, [&, go = start.get_future()] {
+      workerReady.set_value();
+      go.wait();
+      return checkAccents();
+    });
+    ready.wait();
+    start.set_value();
     EXPECT_TRUE(checkAccents());
     EXPECT_TRUE(worker.get());
   }
