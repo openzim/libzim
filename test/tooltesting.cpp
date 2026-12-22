@@ -24,6 +24,7 @@
 #include <string>
 
 #if defined(ENABLE_XAPIAN)
+  #include <future>
   #include <unicode/unistr.h>
 #endif
 
@@ -114,11 +115,7 @@ namespace {
       ss << "bépo";
     }
     auto accentedString(ss.str());
-    // Check our input data (that we have a char in the middle of a batch boundary)
-    // Indexing is made on u16
-    // `zim::removeAccents` calls `ucnv_setDefaultName` before creating the UnicodeString
-    // so it will be converted using the right encoding ("utf8").
-    // But we don't so we need to be explicit on the encoding here.
+    // Check the input at the batch boundaries, which are measured in UTF-16 code units.
     icu::UnicodeString ustring(accentedString.c_str(), "utf8");
 
     // Test input data.
@@ -156,6 +153,19 @@ namespace {
     }
     auto unaccentedString(ss.str());
     ASSERT_EQ(zim::removeAccents(accentedString), unaccentedString);
+
+    const auto checkAccents = [&] {
+      for (int i = 0; i < 16; ++i) {
+        if (zim::removeAccents("BÉPOÀǸ") != "bepoan" ||
+            zim::removeAccents(accentedString) != unaccentedString) {
+          return false;
+        }
+      }
+      return true;
+    };
+    auto worker = std::async(std::launch::async, checkAccents);
+    EXPECT_TRUE(checkAccents());
+    EXPECT_TRUE(worker.get());
   }
 #endif
 }
