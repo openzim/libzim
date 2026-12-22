@@ -280,18 +280,22 @@ zim::MimeCounterType zim::parseMimetypeCounter(const std::string& counterData)
 #include "xapian.h"
 
 #include <unicode/translit.h>
-#include <unicode/ucnv.h>
 #include <unicode/putil.h>
 #include <unicode/locid.h>
 
 #define BATCH_SIZE (4*1024)
 std::string zim::removeAccents(const std::string& text)
 {
-  ucnv_setDefaultName("UTF-8");
-  static UErrorCode status = U_ZERO_ERROR;
-  static std::unique_ptr<icu::Transliterator> removeAccentsTrans(icu::Transliterator::createInstance(
-      "Lower; NFD; [:M:] remove; NFC", UTRANS_FORWARD, status));
-  icu::UnicodeString ustring(text.c_str());
+  thread_local const auto removeAccentsTrans = [] {
+    UErrorCode status = U_ZERO_ERROR;
+    std::unique_ptr<icu::Transliterator> transliterator(icu::Transliterator::createInstance(
+        u"Lower; NFD; [:M:] remove; NFC", UTRANS_FORWARD, status));
+    if (U_FAILURE(status) || !transliterator) {
+      throw std::runtime_error("Failed to create ICU transliterator for accent removal");
+    }
+    return transliterator;
+  }();
+  auto ustring = icu::UnicodeString::fromUTF8(text);
   std::string unaccentedText;
 
   auto nb_chars = ustring.length();
