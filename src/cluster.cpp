@@ -22,7 +22,6 @@
 #include "cluster.h"
 #include <zim/blob.h>
 #include <zim/error.h>
-#include "buffer_reader.h"
 #include "bufferstreamer.h"
 #include "decoderstreamreader.h"
 #include "rawstreamreader.h"
@@ -156,16 +155,21 @@ getClusterReader(const Reader& zimReader, offset_t offset, Cluster::Compression*
       return offset_t(1) + m_blobOffsets[blob_index_type(n)];
   }
 
+  bool Cluster::isTooBigToDecompress(zsize_t blobSize) const
+  {
+    return isCompressed() && blobSize.v >= SIZE_MAX;
+  }
+
   const Reader& Cluster::getReader(blob_index_t n) const
   {
     std::lock_guard<std::mutex> lock(m_readerAccessMutex);
     for(blob_index_type current(m_blobReaders.size()); current<=n.v; ++current) {
       auto blobSize = getBlobSize(blob_index_t(current));
-      if (blobSize.v > SIZE_MAX) {
-        m_blobReaders.push_back(std::unique_ptr<Reader>(new BufferReader(Buffer::makeBuffer(zsize_t(0)))));
-      } else {
-        m_blobReaders.push_back(m_reader->sub_reader(blobSize));
+      if (isTooBigToDecompress(blobSize)) {
+        // The blobs following this one can't be reached either
+        throw std::runtime_error("Cannot decompress a too big blob");
       }
+      m_blobReaders.push_back(m_reader->sub_reader(blobSize));
     }
     return *m_blobReaders[blob_index_type(n)];
   }
@@ -174,7 +178,7 @@ getClusterReader(const Reader& zimReader, offset_t offset, Cluster::Compression*
   {
     if (n < count()) {
       const auto blobSize = getBlobSize(n);
-      if (blobSize.v > SIZE_MAX) {
+      if (blobSize.v >= SIZE_MAX) {
         return Blob();
       }
       return getReader(n).get_buffer(offset_t(0), blobSize);
@@ -191,7 +195,7 @@ getClusterReader(const Reader& zimReader, offset_t offset, Cluster::Compression*
         return Blob();
       }
       size = std::min(size, zsize_t(blobSize.v-offset.v));
-      if (size.v > SIZE_MAX) {
+      if (size.v >= SIZE_MAX || isTooBigToDecompress(blobSize)) {
         return Blob();
       }
       return getReader(n).get_buffer(offset, size);

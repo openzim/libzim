@@ -78,6 +78,10 @@ namespace zim
 
       void checkBlobIndex(blob_index_t n) const;
 
+      // Blobs of a compressed cluster can be accessed only after having been
+      // fully decompressed in memory.
+      bool isTooBigToDecompress(zsize_t blobSize) const;
+
     public:
       Cluster(std::unique_ptr<IStreamReader> reader, Compression comp, bool isExtended, size_t maxBlobCount);
       ~Cluster();

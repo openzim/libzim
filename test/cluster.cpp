@@ -246,6 +246,15 @@ TEST(ClusterTest, read_write_extended_cluster)
 }
 
 
+void seekForward(int fd, zim::offset_type offset)
+{
+#ifdef _WIN32
+  _lseeki64(fd, offset, SEEK_CUR);
+#else
+  lseek(fd, offset, SEEK_CUR);
+#endif
+}
+
 TEST(ClusterTest, read_extended_cluster)
 {
   char* SKIP_BIG_MEMORY_TEST = std::getenv("SKIP_BIG_MEMORY_TEST");
@@ -299,14 +308,7 @@ TEST(ClusterTest, read_extended_cluster)
   bytes_written = write(fd, blob2.c_str(), blob2.size());
   ASSERT_EQ(bytes_written, (ssize_t)blob2.size());
 
-#ifdef _WIN32
-# define LSEEK _lseeki64
-#else
-# define LSEEK lseek
-#endif
-  LSEEK(fd , bigger_than_4g-1, SEEK_CUR);
-#undef LSEEK
-//  std::fseek(tmpfile, bigger_than_4g-1, SEEK_CUR);
+  seekForward(fd, bigger_than_4g-1);
   a = '\0';
   bytes_written = write(fd, &a, 1);
   tmpfile.close();
@@ -334,6 +336,54 @@ TEST(ClusterTest, read_extended_cluster)
   } else {
     ASSERT_EQ(b.size(), bigger_than_4g);
   }
+}
+
+// Parts of a big blob, as well as the blobs following it, must be readable even
+// if the big blob as a whole doesn't fit in the address space (which is the case
+// on 32-bit platforms). Only small pieces of data are read, therefore this test
+// doesn't have to be skipped when SKIP_BIG_MEMORY_TEST is set.
+TEST(ClusterTest, read_parts_of_big_blob)
+{
+  const zim::size_type bigBlobSize = 1024LL*1024LL*1024LL*4LL+1024LL;
+  const std::string bigBlobTail("the end of the big blob");
+  const std::string lastBlob("zyxwvutsrqponmlkjihgfedcba");
+
+  const uint64_t firstOffset = 3*sizeof(uint64_t);
+  const uint64_t blobOffsets[] = {
+    firstOffset,
+    firstOffset + bigBlobSize,
+    firstOffset + bigBlobSize + lastBlob.size()
+  };
+
+  std::string header(1, '\x11'); // uncompressed extended cluster
+  for (const auto blobOffset : blobOffsets) {
+    char buf[sizeof(uint64_t)];
+    zim::toLittleEndian(blobOffset, buf);
+    header.append(buf, sizeof(buf));
+  }
+
+  TempFile tmpfile("big_blob_cluster");
+  const int fd = tmpfile.fd();
+  const std::string end = bigBlobTail + lastBlob;
+  ASSERT_EQ(write(fd, header.data(), header.size()), (ssize_t)header.size());
+  seekForward(fd, bigBlobSize - bigBlobTail.size());
+  ASSERT_EQ(write(fd, end.data(), end.size()), (ssize_t)end.size());
+  tmpfile.close();
+
+  const auto fileCompound = std::make_shared<zim::FileCompound>(tmpfile.path());
+  const auto cluster = zim::Cluster::read(zim::MultiPartFileReader(fileCompound), zim::offset_t(0));
+  ASSERT_EQ(cluster->count().v, 2U);
+  ASSERT_EQ(cluster->getBlobSize(zim::blob_index_t(0)).v, bigBlobSize);
+
+  const auto readBigBlob = [&](zim::offset_type offset, zim::size_type size) {
+    return std::string(cluster->getBlob(zim::blob_index_t(0), zim::offset_t(offset), zim::zsize_t(size)));
+  };
+  const auto tailOffset = bigBlobSize - bigBlobTail.size();
+  EXPECT_EQ(readBigBlob(0, 16), std::string(16, '\0'));
+  EXPECT_EQ(readBigBlob(tailOffset, bigBlobTail.size()), bigBlobTail);
+  EXPECT_EQ(readBigBlob(tailOffset + 4, 1000), bigBlobTail.substr(4));
+
+  EXPECT_EQ(std::string(cluster->getBlob(zim::blob_index_t(1))), lastBlob);
 }
 
 
