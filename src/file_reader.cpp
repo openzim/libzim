@@ -170,6 +170,9 @@ makeMmappedBuffer(int fd, offset_t offset, zsize_t size)
   const offset_type pageAlignedOffset(offset.v & ~(sysconf(_SC_PAGE_SIZE) - 1));
   const size_t alignmentAdjustment = offset.v - pageAlignedOffset;
   size += alignmentAdjustment;
+  if (size.v > SIZE_MAX) {
+    throw MMapException();
+  }
 
 #if !MMAP_SUPPORT_64
   if(pageAlignedOffset >= INT32_MAX) {
