@@ -222,8 +222,6 @@ TEST(DirentTest, truncated_or_invalid_extra_len)
   buf[1] = 0;
   buf[2] = static_cast<char>(255);
   buf[3] = 'C';
-  buf[18] = '\0';
-  buf[19] = '\0';
   ASSERT_THROW(
     read_from_buffer(zim::Buffer::makeBuffer(buf, zim::zsize_t(sizeof(buf)))),
     std::runtime_error
@@ -235,8 +233,6 @@ TEST(DirentTest, truncated_or_invalid_extra_len)
   bufNoNulBeforeExtra[1] = 0;
   bufNoNulBeforeExtra[2] = 4;
   bufNoNulBeforeExtra[3] = 'C';
-  bufNoNulBeforeExtra[20] = '\0';
-  bufNoNulBeforeExtra[21] = '\0';
   ASSERT_THROW(
     read_from_buffer(zim::Buffer::makeBuffer(bufNoNulBeforeExtra, zim::zsize_t(sizeof(bufNoNulBeforeExtra)))),
     std::runtime_error
