@@ -37,7 +37,11 @@
 #include <zim/zim_config.h>
 
 #if defined(_MSC_VER) && defined(LIBZIM_EXPORT_DLL)
-    #define LIBZIM_API __declspec(dllexport)
+    #if defined(LIBZIM_BUILDING_DLL)
+        #define LIBZIM_API __declspec(dllexport)
+    #else
+        #define LIBZIM_API __declspec(dllimport)
+    #endif
 #else
     #define LIBZIM_API
 #endif

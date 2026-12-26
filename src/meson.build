@@ -83,10 +83,16 @@ if xapian_dep.found()
     sources += lib_resources
 endif
 
+libzim_cpp_args = []
+if get_option('default_library') == 'shared'
+    libzim_cpp_args += ['-DLIBZIM_BUILDING_DLL']
+endif
+
 libzim = library('zim',
                  sources,
                  include_directories : inc,
                  dependencies : all_deps,
+                 cpp_args : libzim_cpp_args,
                  version: meson.project_version(),
                  install : true)
 libzim_dep = declare_dependency(link_with: libzim,
