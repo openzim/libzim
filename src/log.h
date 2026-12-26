@@ -65,7 +65,7 @@ namespace LoggingImpl
   };
 
   template<class T>
-  void LIBZIM_PRIVATE_API logValue(std::ostream& out, const T& x)
+  void logValue(std::ostream& out, const T& x)
   {
       out << x;
   }
