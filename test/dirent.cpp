@@ -208,4 +208,35 @@ TEST(DirentTest, redirect_dirent_size)
   ASSERT_EQ(dirent.getDirentSize(), writtenDirentSize(dirent));
 }
 
+TEST(DirentTest, truncated_or_invalid_extra_len)
+{
+  char shortBuf[4] = {0, 0, 0, 0};
+  ASSERT_THROW(
+    read_from_buffer(zim::Buffer::makeBuffer(shortBuf, zim::zsize_t(sizeof(shortBuf)))),
+    std::runtime_error
+  );
+
+  char buf[20];
+  memset(buf, 'a', sizeof(buf));
+  buf[0] = 0;
+  buf[1] = 0;
+  buf[2] = static_cast<char>(255);
+  buf[3] = 'C';
+  ASSERT_THROW(
+    read_from_buffer(zim::Buffer::makeBuffer(buf, zim::zsize_t(sizeof(buf)))),
+    std::runtime_error
+  );
+
+  char bufNoNulBeforeExtra[22];
+  memset(bufNoNulBeforeExtra, 'a', sizeof(bufNoNulBeforeExtra));
+  bufNoNulBeforeExtra[0] = 0;
+  bufNoNulBeforeExtra[1] = 0;
+  bufNoNulBeforeExtra[2] = 4;
+  bufNoNulBeforeExtra[3] = 'C';
+  ASSERT_THROW(
+    read_from_buffer(zim::Buffer::makeBuffer(bufNoNulBeforeExtra, zim::zsize_t(sizeof(bufNoNulBeforeExtra)))),
+    std::runtime_error
+  );
+}
+
 }  // namespace

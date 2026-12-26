@@ -295,4 +295,18 @@ TEST(FindTests, ByPathNons)
 }
 #endif
 
+TEST(FindTests, ByTitleEmpty)
+{
+  TempZimArchive tza("testZim");
+  zim::writer::Creator creator;
+  creator.startZimCreation(tza.getPath());
+  creator.addItem(std::make_shared<TestItem>("article0", "text/html", "AAA", ""));
+  creator.addItem(std::make_shared<TestItem>("article1", "text/html", "BBB", ""));
+  creator.finishZimCreation();
+
+  zim::Archive archive(tza.getPath());
+  auto range = archive.findByTitle("");
+  ASSERT_EQ(range.size(), 2);
+}
+
 } // namespace

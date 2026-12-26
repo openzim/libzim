@@ -98,4 +98,37 @@ TYPED_TEST(DecoderStreamReaderTest, compressedDataFollowedByGarbage) {
   }
 }
 
+TYPED_TEST(DecoderStreamReaderTest, truncatedCompressedDataThrows) {
+  typedef typename TestFixture::CompressionInfo CompressionInfo;
+
+  const std::string s("DecoderStreamReader should fail on truncated data");
+  std::string compDataStr = compress<CompressionInfo>(s * 10);
+  compDataStr.resize(compDataStr.size() / 2);
+
+  auto compData = zim::Buffer::makeBuffer(compDataStr.data(), zim::zsize_t(compDataStr.size()));
+  auto compReader = std::make_shared<zim::BufferReader>(compData);
+
+  zim::DecoderStreamReader<CompressionInfo> dds(compReader);
+  ASSERT_THROW(
+    dds.sub_reader(zim::zsize_t(s.size() * 10)),
+    zim::ZimFileFormatError
+  );
+}
+
+TYPED_TEST(DecoderStreamReaderTest, readPastStreamEndThrows) {
+  typedef typename TestFixture::CompressionInfo CompressionInfo;
+
+  const std::string s("DecoderStreamReader short stream");
+  const std::string compDataStr = compress<CompressionInfo>(s);
+
+  auto compData = zim::Buffer::makeBuffer(compDataStr.data(), zim::zsize_t(compDataStr.size()));
+  auto compReader = std::make_shared<zim::BufferReader>(compData);
+
+  zim::DecoderStreamReader<CompressionInfo> dds(compReader);
+  ASSERT_THROW(
+    dds.sub_reader(zim::zsize_t(s.size() + 1)),
+    zim::ZimFileFormatError
+  );
+}
+
 } // unnamed namespace

@@ -42,6 +42,9 @@ namespace zim
   bool DirentReader::initDirent(Dirent& dirent, const Buffer& direntData) const
   {
     BufferStreamer reader(direntData);
+    if (reader.left().v < 8) {
+      return false;
+    }
     uint16_t mimeType = reader.read<uint16_t>();
     bool redirect = (mimeType == Dirent::redirectMimeType);
     bool linktarget = (mimeType == Dirent::linktargetMimeType);
@@ -53,6 +56,9 @@ namespace zim
 
     if (redirect)
     {
+      if (reader.left().v < sizeof(entry_index_type)) {
+        return false;
+      }
       entry_index_type redirectIndex(reader.read<entry_index_type>());
 
       log_debug("redirectIndex=" << redirectIndex);
@@ -68,6 +74,9 @@ namespace zim
     {
       log_debug("read article entry");
 
+      if (reader.left().v < 2 * sizeof(uint32_t)) {
+        return false;
+      }
       uint32_t clusterNumber = reader.read<uint32_t>();
       uint32_t blobNumber = reader.read<uint32_t>();
 
@@ -82,11 +91,14 @@ namespace zim
 
     log_debug("read path, title and parameters");
 
+    if (reader.left().v < extraLen) {
+      return false;
+    }
     size_type path_size = strnlen(
       reader.current(),
       reader.left().v - extraLen
     );
-    if (path_size >= reader.left().v) {
+    if (path_size >= reader.left().v - extraLen) {
       return false;
     }
     path = std::string(reader.current(), path_size);
@@ -96,15 +108,12 @@ namespace zim
       reader.current(),
       reader.left().v - extraLen
     );
-    if (title_size >= reader.left().v) {
+    if (title_size >= reader.left().v - extraLen) {
       return false;
     }
     title = std::string(reader.current(), title_size);
     reader.skip(zsize_t(title_size+1));
 
-    if (extraLen > reader.left().v) {
-      return false;
-    }
     parameter = std::string(reader.current(), extraLen);
     dirent.setPath(ns, path);
     dirent.setTitle(title);
