@@ -199,6 +199,9 @@ enum class IsFrontArticle {
 };
 
 #ifndef LIBZIM_WITHOUT_WRITER
+// Indexing configuration with both the full-text and title indexes enabled
+zim::writer::IndexingConfig fulltextIndexing(const std::string& language);
+
 class TestItem : public zim::writer::Item 
 {
   public:

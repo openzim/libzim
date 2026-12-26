@@ -36,6 +36,7 @@ namespace
 
 using zim::unittests::TempZimArchive;
 using zim::unittests::TestItem;
+using zim::unittests::fulltextIndexing;
 
 std::vector<std::string> getSnippet(const zim::Archive archive, std::string query, int range) {
   zim::Searcher searcher(archive);
@@ -62,7 +63,7 @@ TEST(Search, indexFullPath)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Test Article", "This is a test article");
@@ -94,7 +95,7 @@ TEST(Search, databaseLockExcludesAnotherThread)
 {
   TempZimArchive tza("searchLock");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>(
       "article", "text/html", "Article", "Searchable content"));
@@ -130,7 +131,7 @@ TEST(Search, noPreloadXapianDb)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("testPath", "text/html", "Test Article", "This is a test article"));
 
@@ -158,7 +159,7 @@ TEST(Search, fulltextSnippet)
 {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Test Article", "this is the content of a random paragraph without any context");
   creator.addItem(item);
@@ -184,7 +185,7 @@ TEST(Search, multiSearch)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. temp0"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. For article1."));
@@ -251,7 +252,10 @@ TEST(Search, noFTIndex)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(false, "en");
+  zim::writer::IndexingConfig indexing;
+  indexing.fulltextIndex = false;
+  indexing.language = "en";
+  creator.configIndexing(indexing);
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. temp0"));
 
@@ -271,7 +275,7 @@ TEST(Search, noStemming)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "nostem");
+  creator.configIndexing(fulltextIndexing("nostem"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. temp0"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. For article1."));
@@ -293,13 +297,45 @@ TEST(Search, noStemming)
   ASSERT_EQ(result.begin().getTitle(), "Test Article0");
 }
 
+// With an empty language, words are indexed as they are, and readers must not
+// stem the query with the ZIM "Language" metadata instead.
+TEST(Search, emptyLanguage)
+{
+  for (const bool withLanguageMetadata : {false, true}) {
+    SCOPED_TRACE(withLanguageMetadata ? "With Language metadata" : "Without Language metadata");
+    TempZimArchive tza("testZim");
+
+    zim::writer::Creator creator;
+    creator.configIndexing(fulltextIndexing(""));
+    creator.startZimCreation(tza.getPath());
+    creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Running dogs", "The dogs were running"));
+    creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Run", "A run in a park"));
+    if (withLanguageMetadata) {
+      creator.addMetadata("Language", "eng");
+    }
+    creator.setMainPath("path0");
+    creator.finishZimCreation();
+
+    zim::Archive archive(tza.getPath());
+    zim::Searcher searcher(archive);
+
+    // No stemming: "running" matches only itself, not "run".
+    auto search = searcher.search(zim::Query("running"));
+    ASSERT_EQ(1, search.getEstimatedMatches());
+    ASSERT_EQ(search.getResults(0, 1).begin().getPath(), "path0");
+
+    // No stop words: "the" is indexed.
+    ASSERT_EQ(1, searcher.search(zim::Query("the")).getEstimatedMatches());
+  }
+}
+
 TEST(Search, geoQuery)
 {
   TempZimArchive tza("testZim");
 
   std::string content = R"(<html><head><meta name="keywords" content="some keyword important"><meta name="geo.position" content="45.000;10.000"></head><body>Test geoquery</body><html>)";
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article", content));
 
@@ -325,7 +361,7 @@ TEST(Search, CJK)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "zh");
+  creator.configIndexing(fulltextIndexing("zh"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a test article. 平方"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. 平方根"));
@@ -366,7 +402,7 @@ TEST(Search, accents)
   TempZimArchive tza("testZim");
 
   zim::writer::Creator creator;
-  creator.configIndexing(true, "nostem");
+  creator.configIndexing(fulltextIndexing("nostem"));
   creator.startZimCreation(tza.getPath());
   creator.addItem(std::make_shared<TestItem>("path0", "text/html", "Test Article0", "This is a tèst articlé. temp0"));
   creator.addItem(std::make_shared<TestItem>("path1", "text/html", "Test Article1", "This is another test article. For article1."));
