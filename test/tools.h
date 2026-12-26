@@ -241,6 +241,15 @@ class TestItem : public zim::writer::Item
   std::string mimetype;
   IsFrontArticle frontArticle;
 };
+
+// Indexing configuration creating both the full-text and the title indexes.
+inline zim::writer::IndexingConfig fulltextIndexing(const std::string& language)
+{
+  zim::writer::IndexingConfig config;
+  config.fulltextIndex = true;
+  config.language = language;
+  return config;
+}
 #endif // LIBZIM_WITHOUT_WRITER
 
 
