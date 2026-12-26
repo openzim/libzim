@@ -55,7 +55,7 @@ namespace zim {
   std::vector<std::string> split(const std::string & str,
                                 const std::string & delims=" *-");
 
-  std::map<std::string, int> read_valuesmap(const std::string& s);
+  std::map<std::string, int> LIBZIM_PRIVATE_API read_valuesmap(const std::string& s);
 
   std::string LIBZIM_PRIVATE_API stripMimeParameters(const std::string& rawMimeType);
 
