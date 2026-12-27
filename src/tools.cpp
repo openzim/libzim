@@ -204,6 +204,9 @@ std::map<std::string, int> zim::read_valuesmap(const std::string &s) {
         elem++)
     {
         std::vector<std::string> tmp_elems = split(*elem, ":");
+        if (tmp_elems.size() < 2) {
+            continue;
+        }
         result.insert( std::pair<std::string, int>(tmp_elems[0], atoi(tmp_elems[1].c_str())) );
     }
     return result;
