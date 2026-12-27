@@ -786,7 +786,7 @@ namespace zim
    * An `EntryRange` can't be modified is consequently threadsafe.
    */
   template<EntryOrder order>
-  class LIBZIM_API Archive::EntryRange {
+  class Archive::EntryRange {
     public:
       explicit EntryRange(const std::shared_ptr<FileImpl> file, entry_index_type begin, entry_index_type end)
         : m_file(file),
@@ -834,7 +834,7 @@ private:
    * use the Entry.
    */
   template<EntryOrder order>
-  class LIBZIM_API Archive::iterator
+  class Archive::iterator
   {
     public:
       /* SuggestionIterator is conceptually a bidirectional iterator.
