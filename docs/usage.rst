@@ -148,6 +148,51 @@ without having to care about the case and diacritics. The
       std::cout << entry.getPath() << std::endl;
     }
 
+If the archive has no title index, |SuggestionSearcher| falls back to
+|findByTitle|: only titles starting with the query are found, the match
+is case and diacritics sensitive, and redirections are not merged with
+the entry they point to.
+
+Configuring indexes when creating an archive
+--------------------------------------------
+
+When libzim is compiled with Xapian, |Creator| can write two indexes in
+the archive:
+
+- a **title index**, made of the titles of all front articles (items and
+  redirections added with the ``FRONT_ARTICLE`` hint). It is used by
+  |SuggestionSearcher|. It is created by default.
+- a **full-text index**, made of the content of the items returning index
+  data (by default, items with a ``text/html`` mimetype). It is used by
+  |Searcher|. It is not created by default.
+
+Both indexes are configured with |IndexingConfig|, before calling
+``startZimCreation()``:
+
+ .. code-block:: c++
+
+    zim::writer::IndexingConfig indexing;
+    indexing.fulltextIndex = true;  // default: false
+    indexing.titleIndex = true;     // default: true
+    indexing.language = "eng";      // default: "" (no stemming)
+
+    zim::writer::Creator creator;
+    creator.configIndexing(indexing);
+    creator.startZimCreation("out.zim");
+
+The same language is used for both indexes. It is an ISO 639-3 code (such
+as ``"eng"``, the format of the ``Language`` metadata) or an ISO 639-1 code
+(such as ``"en"``). Both select the same stemmer, but stop words are only
+removed with an ISO 639-1 code. With an empty or unknown language, words
+are indexed without stemming and without stop word removal.
+
+Disabling the title index makes the archive smaller, which can matter for
+archives with a very large number of front articles, but suggestions are
+then much more limited (see above). Keep it unless you know the readers of
+your archives don't use it.
+
+Without Xapian, no index is created, whatever the configuration.
+
  .. Declare some replacement helpers
 
  .. |Archive| replace:: :class:`zim::Archive`
@@ -158,6 +203,8 @@ without having to care about the case and diacritics. The
  .. |Searcher| replace:: :class:`zim::Searcher`
  .. |Search| replace:: :class:`zim::Search`
  .. |SuggestionSearcher| replace:: :class:`zim::SuggestionSearcher`
+ .. |Creator| replace:: :class:`zim::writer::Creator`
+ .. |IndexingConfig| replace:: :class:`zim::writer::IndexingConfig`
  .. |Query| replace:: :class:`zim::Query`
  .. |SearchResultSet| replace:: :class:`zim::SearchResultSet`
  .. |getEntryByPath| replace:: :func:`getEntryByPath<void zim::Archive::getEntryByPath(const std::string&) const>`

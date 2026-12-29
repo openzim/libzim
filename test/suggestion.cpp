@@ -36,6 +36,7 @@ namespace {
 using zim::unittests::TempZimArchive;
 using zim::unittests::TestItem;
 using zim::unittests::getDataFilePath;
+using zim::unittests::fulltextIndexing;
 
 std::vector<std::string> getSuggestedTitles(const zim::Archive archive, std::string query, int range) {
   zim::SuggestionSearcher suggestionSearcher(archive);
@@ -387,7 +388,7 @@ TEST(Suggestion, checkStopword) {
 TEST(Suggestion, checkRedirectionCollapse) {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Article Target");
@@ -416,7 +417,7 @@ TEST(Suggestion, checkRedirectionChain) {
    */
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Article Target");
@@ -438,11 +439,45 @@ TEST(Suggestion, checkRedirectionChain) {
   ASSERT_EQ(resultSet, expectedResult);
 }
 
+// Without a title index, suggestions fall back to the title listing.
+TEST(Suggestion, noTitleIndex) {
+  TempZimArchive tza("testZim");
+  zim::writer::Creator creator;
+  zim::writer::IndexingConfig indexingConfig;
+  indexingConfig.titleIndex = false;
+  indexingConfig.language = "en";
+  creator.configIndexing(indexingConfig);
+  creator.startZimCreation(tza.getPath());
+
+  auto item = std::make_shared<TestItem>("testPath", "text/html", "Article Target");
+  creator.addItem(item);
+  creator.addRedirection("redirectionPath", "Article Redirect", "testPath", {{zim::writer::FRONT_ARTICLE, 1}});
+
+  creator.addMetadata("Title", "Test zim");
+  creator.finishZimCreation();
+
+  zim::Archive archive(tza.getPath());
+  ASSERT_FALSE(archive.hasTitleIndex());
+
+  // Titles starting with the query are found, and the redirection is not
+  // merged with its target (compare with checkRedirectionCollapse).
+  EXPECT_SUGGESTED_TITLES(archive, "Article",
+    "Article Redirect",
+    "Article Target"
+  );
+
+  // The match is case sensitive.
+  EXPECT_SUGGESTED_TITLES(archive, "article");
+
+  // Words in the middle of a title are not found.
+  EXPECT_SUGGESTED_TITLES(archive, "Target");
+}
+
 // Different articles with same title should not be collapsed in suggestions
 TEST(Suggestion, diffArticleSameTitle) {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item1 = std::make_shared<TestItem>("testPath1", "text/html", "Test Article");
@@ -664,7 +699,7 @@ public:
     : tza("testZim")
   {
     zim::writer::Creator creator;
-    creator.configIndexing(true, lang);
+    creator.configIndexing(fulltextIndexing(lang));
     creator.startZimCreation(tza.getPath());
 
     for ( const auto& pathAndTile : data ) {

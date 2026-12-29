@@ -35,6 +35,7 @@ namespace
   EXPECT_THROW(archive.getEntryByPath(path), zim::EntryNotFound)
 
 using namespace zim;
+using zim::unittests::fulltextIndexing;
 
 enum class ERRORKIND {
   PATH,                                  // 0
@@ -176,7 +177,7 @@ TEST_P(FaultyItemErrorTest, faultyItem)
   auto tempPath = temp.path();
 
   writer::Creator creator;
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.startZimCreation(tempPath);
   auto item = std::make_shared<FaultyItem>("foo", "Foo", "FooContent", true, GetParam());
   // A error in the item is directly reported
@@ -211,7 +212,7 @@ TEST(FaultyMetadataErrorTest, faultyContentProviderSize)
   auto tempPath = temp.path();
 
   writer::Creator creator;
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.startZimCreation(tempPath);
 
   auto foodProvider = std::make_unique<FaultyContentProvider>("", ERRORKIND::EXCEPTION_CONTENTPROVIDER_SIZE);
@@ -294,7 +295,7 @@ TEST_P(FaultyDelayedItemErrorTest, faultyCompressedItem)
 
   bool async_error_thrown = false;
   writer::Creator creator;
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.configClusterSize(5);
   creator.startZimCreation(tempPath);
   auto item = std::make_shared<FaultyItem>("foo", "Foo", "FooContent", true, GetParam());
@@ -324,7 +325,7 @@ TEST_P(FaultyDelayedItemErrorTest, faultyUnCompressedItem)
 
   bool async_error_thrown = false;
   writer::Creator creator;
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.configClusterSize(5);
   creator.startZimCreation(tempPath);
   auto item = std::make_shared<FaultyItem>("foo", "Foo", "FooContent", false, GetParam());
@@ -357,7 +358,7 @@ TEST_P(FaultyDelayedItemErrorTest, faultyUnfinishedCreator)
   unittests::TempFile tmpFile("zimfile");
   {
     writer::Creator creator;
-    creator.configIndexing(true, "eng");
+    creator.configIndexing(fulltextIndexing("eng"));
     creator.configClusterSize(5);
     creator.startZimCreation(tmpFile.path());
     auto item = std::make_shared<FaultyItem>("foo", "Foo", "FooContent", true, GetParam());

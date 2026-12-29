@@ -45,6 +45,7 @@ namespace
 
 using namespace zim;
 using zim::unittests::CapturedStdout;
+using zim::unittests::fulltextIndexing;
 
 #define ASSERT_REDIRECT_ENTRY(archive, path, title, targetPath) \
 {\
@@ -212,7 +213,7 @@ TEST(ZimCreator, createZim)
 
   writer::Creator creator;
   creator.setUuid(makeSafeUuid());
-  creator.configIndexing(true, "eng");
+  creator.configIndexing(fulltextIndexing("eng"));
   creator.startZimCreation(tempPath);
   auto item = makeTestItem("foo", "Foo", "FooContent");
   EXPECT_NO_THROW(creator.addItem(item));
@@ -1086,7 +1087,9 @@ TEST(ZimCreator, titleIndexingOfDroppedEntries)
   writer::Creator c;
   c.setUuid(makeSafeUuid());
   c.startZimCreation(tempPath);
-  c.configIndexing(false, "eng");
+  writer::IndexingConfig indexingConfig;
+  indexingConfig.language = "eng";
+  c.configIndexing(indexingConfig);
 
   const zim::writer::Hints FRONT_ARTICLE{{zim::writer::FRONT_ARTICLE, 1}};
 
@@ -1142,5 +1145,100 @@ TEST(ZimCreator, titleIndexingOfDroppedEntries)
   );
 }
 #endif // defined(ENABLE_XAPIAN)
+
+// Creates a small ZIM archive (one item and one front article redirection to
+// it), letting `configure` set up indexing on the creator before creation.
+template<typename ConfigureFunc>
+void createZimForIndexingTest(const std::string& path, ConfigureFunc configure)
+{
+  writer::Creator creator;
+  configure(creator);
+  creator.startZimCreation(path);
+  creator.addItem(makeTestItem("article", "Article Target", "Some content to index"));
+  creator.addRedirection("redirect", "Article Redirect", "article",
+                         {{writer::FRONT_ARTICLE, 1}});
+  creator.setMainPath("article");
+  creator.finishZimCreation();
+}
+
+void checkIndexes(const std::string& path, bool expectFulltextIndex, bool expectTitleIndex)
+{
+  const Archive archive(path);
+#if defined(ENABLE_XAPIAN)
+  EXPECT_EQ(archive.hasFulltextIndex(), expectFulltextIndex);
+  EXPECT_EQ(archive.hasTitleIndex(), expectTitleIndex);
+#else
+  // No Xapian, no index, whatever the configuration.
+  EXPECT_FALSE(archive.hasFulltextIndex());
+  EXPECT_FALSE(archive.hasTitleIndex());
+#endif
+
+  // The title listing doesn't depend on the indexing configuration.
+  EXPECT_EQ(archive.findByTitle("Article").size(), 2);
+}
+
+TEST(ZimCreator, defaultIndexingConfig)
+{
+  const writer::IndexingConfig config;
+  EXPECT_FALSE(config.fulltextIndex);
+  EXPECT_TRUE(config.titleIndex);
+  EXPECT_EQ(config.language, "");
+}
+
+TEST(ZimCreator, noIndexingConfig)
+{
+  unittests::TempFile temp("zimfile");
+  createZimForIndexingTest(temp.path(), [](writer::Creator&) {});
+  checkIndexes(temp.path(), false, true);
+}
+
+TEST(ZimCreator, indexingConfig)
+{
+  for (const bool fulltextIndex : {false, true}) {
+    for (const bool titleIndex : {false, true}) {
+      SCOPED_TRACE("fulltextIndex=" + std::to_string(fulltextIndex)
+                 + " titleIndex=" + std::to_string(titleIndex));
+      unittests::TempFile temp("zimfile");
+
+      writer::IndexingConfig config;
+      config.fulltextIndex = fulltextIndex;
+      config.titleIndex = titleIndex;
+      config.language = "en";
+      createZimForIndexingTest(temp.path(), [&](writer::Creator& c) {
+        c.configIndexing(config);
+      });
+
+      checkIndexes(temp.path(), fulltextIndex, titleIndex);
+    }
+  }
+}
+
+// The deprecated `configIndexing(bool, language)` must keep its behaviour:
+// it only controls the full-text index, the title index is always created.
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable: 4996)
+#endif
+TEST(ZimCreator, deprecatedConfigIndexing)
+{
+  for (const bool indexing : {false, true}) {
+    SCOPED_TRACE("indexing=" + std::to_string(indexing));
+    unittests::TempFile temp("zimfile");
+
+    createZimForIndexingTest(temp.path(), [&](writer::Creator& c) {
+      c.configIndexing(indexing, "en");
+    });
+
+    checkIndexes(temp.path(), indexing, true);
+  }
+}
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 } // unnamed namespace
