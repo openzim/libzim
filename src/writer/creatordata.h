@@ -85,6 +85,7 @@ namespace zim
         void resolveMimeTypes();
 
         uint16_t getMimeTypeIdx(const std::string& mimeType);
+        void ensureMimeTypeFitsInList(const std::string& newMimeType) const;
         const std::string& getMimeType(uint16_t mimeTypeIdx) const;
 
         void addError(const std::exception_ptr error);

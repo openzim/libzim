@@ -128,6 +128,19 @@ InvalidEntry direntConflictError(const Dirent& existingDirent, const Dirent& new
   return InvalidEntry(fmt);
 }
 
+// The mimetype list is written between the header and the first cluster, as a
+// sequence of null-terminated strings closed by an empty one.
+const offset_type MIMETYPE_LIST_CAPACITY = CLUSTER_BASE_OFFSET - Fileheader::size;
+
+// Mimetypes of the entries that the creator itself adds in finishZimCreation().
+// There must always be room for them, otherwise the creation would fail at the
+// very end.
+const char* const INTERNAL_MIMETYPES[] = {
+  "application/octet-stream+xapian",
+  "application/octet-stream+zimlisting",
+  "text/plain"
+};
+
 entry_index_type markRedirectChain(Dirent* d, entry_index_type i)
 {
   ASSERT(d->isRemoved(), ==, false);
@@ -936,12 +949,34 @@ uint16_t CreatorData::getMimeTypeIdx(const std::string& mimeType)
   {
     if (nextMimeIdx >= std::numeric_limits<uint16_t>::max())
       throw CreatorError("too many distinct mime types");
+    ensureMimeTypeFitsInList(mimeType);
     mimeTypesMap[mimeType] = nextMimeIdx;
     rmimeTypesMap[nextMimeIdx] = mimeType;
     return nextMimeIdx++;
   }
 
   return it->second;
+}
+
+void CreatorData::ensureMimeTypeFitsInList(const std::string& newMimeType) const
+{
+  size_t listSize = 1 + newMimeType.size() + 1;
+  for (const auto& m : mimeTypesMap) {
+    listSize += m.first.size() + 1;
+  }
+  for (const std::string m : INTERNAL_MIMETYPES) {
+    if (m != newMimeType && mimeTypesMap.find(m) == mimeTypesMap.end()) {
+      listSize += m.size() + 1;
+    }
+  }
+
+  if (listSize >= MIMETYPE_LIST_CAPACITY) {
+    Formatter fmt;
+    fmt << "Impossible to add mimetype '" << newMimeType << "', "
+        << "no room left in the mimetype list of the ZIM file ("
+        << mimeTypesMap.size() << " distinct mimetypes already used)";
+    throw InvalidEntry(fmt);
+  }
 }
 
 const std::string& CreatorData::getMimeType(uint16_t mimeTypeIdx) const

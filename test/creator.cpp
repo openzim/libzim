@@ -1143,4 +1143,64 @@ TEST(ZimCreator, titleIndexingOfDroppedEntries)
 }
 #endif // defined(ENABLE_XAPIAN)
 
+class ItemWithMimeType : public TestItem
+{
+  public:
+    ItemWithMimeType(const std::string& path, const std::string& mimeType)
+      : TestItem(path, path, "Content of " + path)
+      , mimeType(mimeType)
+    {}
+
+    std::string getMimeType() const override { return mimeType; }
+
+  private:
+    const std::string mimeType;
+};
+
+TEST(ZimCreator, mimeTypeListOverflow)
+{
+  unittests::TempFile temp("zimfile");
+  const auto tempPath = temp.path();
+
+  const auto mimeType = [](int i) {
+    return "application/x-" + std::to_string(1000 + i);
+  };
+  const auto makeItem = [](const std::string& path, const std::string& mimeType) {
+    return std::make_shared<ItemWithMimeType>(path, mimeType);
+  };
+
+  CapturedStdout stdOut;
+  writer::Creator c;
+  c.setUuid(makeSafeUuid());
+  c.configIndexing(true, "eng");
+  c.startZimCreation(tempPath);
+
+  // 2048 - 80 bytes are available for the list and each of these mimetypes
+  // takes 19 of them, so there cannot be room for 104 mimetypes.
+  int count = 0;
+  try {
+    for ( ; count < 104; ++count ) {
+      c.addItem(makeItem("item" + std::to_string(count), mimeType(count)));
+    }
+    FAIL() << "The overflow of the mimetype list was not detected";
+  } catch (const zim::InvalidEntry& ) {}
+
+  // Only the room needed by the internal mimetypes is kept in reserve
+  ASSERT_EQ(count, 99);
+
+  // The creator is still usable, provided that no other mimetype is needed
+  EXPECT_THROW(c.addItem(makeItem("rejected", mimeType(count))), zim::InvalidEntry);
+  EXPECT_THROW(c.addMetadata("Rejected", "abc", mimeType(count)), zim::InvalidEntry);
+  c.addItem(makeItem("rejected", mimeType(0)));
+  ASSERT_NO_THROW(c.finishZimCreation());
+
+  const zim::Archive archive(tempPath);
+  EXPECT_TRUE(archive.check());
+  for ( int i = 0; i < count; ++i ) {
+    const auto path = "item" + std::to_string(i);
+    ASSERT_ITEM_ENTRY(archive, path, path, mimeType(i), "Content of " + path);
+  }
+  ASSERT_ITEM_ENTRY(archive, "rejected", "rejected", mimeType(0), "Content of rejected");
+}
+
 } // unnamed namespace
