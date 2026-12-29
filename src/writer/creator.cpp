@@ -815,28 +815,23 @@ Dirent* CreatorData::createDirent(NS ns, const std::string& path, const std::str
 
 Cluster* CreatorData::closeCluster(bool compressed)
 {
-  Cluster *cluster;
-  nbClusters++;
-  if (compressed )
-  {
-    cluster = compCluster;
-    nbCompClusters++;
-  } else {
-    cluster = uncompCluster;
-    nbUnCompClusters++;
-  }
+  // Created first, so that each cluster always has a single owner if this fails.
+  auto newCluster = std::make_unique<Cluster>(compressed ? compression : Compression::None);
+  Cluster*& currentCluster = compressed ? compCluster : uncompCluster;
+  Cluster* const cluster = currentCluster;
+
   cluster->setClusterIndex(cluster_index_t(clustersList.size()));
   clustersList.push_back(cluster);
+  currentCluster = newCluster.release();
+  nbClusters++;
+  if (compressed) {
+    nbCompClusters++;
+  } else {
+    nbUnCompClusters++;
+  }
   taskList.pushToQueue(std::make_shared<ClusterTask>(cluster));
   clusterToWrite.pushToQueue(cluster);
-
-  if (compressed)
-  {
-    cluster = compCluster = new Cluster(compression);
-  } else {
-    cluster = uncompCluster = new Cluster(Compression::None);
-  }
-  return cluster;
+  return currentCluster;
 }
 
 void CreatorData::setEntryIndexes()
