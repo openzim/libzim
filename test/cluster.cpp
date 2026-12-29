@@ -44,6 +44,7 @@
 
 #include "gtest/gtest.h"
 
+#include <zim/error.h>
 #include <zim/zim.h>
 #include <zim/writer/contentProvider.h>
 
@@ -119,6 +120,28 @@ TEST(ClusterTest, read_write_no_content)
   ASSERT_EQ(cluster2.getCompression(), zim::Cluster::Compression::None);
   ASSERT_EQ(cluster2.isExtended, false);
   ASSERT_EQ(cluster2.count().v, 0U);
+}
+
+TEST(ClusterTest, blobPastTheEndOfTheFile)
+{
+  // compression info, 2 offsets, then a blob of 4 bytes
+  const auto readBlob = [](const std::string& data) {
+    const TempFile tmpFile("blobPastTheEndOfTheFile");
+    std::ofstream(tmpFile.path(), std::ios::binary) << data;
+    const zim::FileReader reader(
+        std::make_shared<zim::FilePart>(tmpFile.path()),
+        zim::offset_t(0),
+        zim::zsize_t(data.size()));
+    const auto cluster = zim::Cluster::read(reader, zim::offset_t(0));
+    return std::string(cluster->getBlob(zim::blob_index_t(0)));
+  };
+
+  const std::string start("\x01\x08\0\0\0", 5);
+  const std::string extendedStart("\x11\x10\0\0\0\0\0\0\0", 9);
+  EXPECT_EQ(readBlob(start + std::string("\x0c\0\0\0abcd", 8)), "abcd");
+  EXPECT_THROW(readBlob(start + std::string("\x0d\0\0\0abcd", 8)), zim::ZimFileFormatError);
+  EXPECT_THROW(readBlob(start + std::string("\0\0\0\x80" "abcd", 8)), zim::ZimFileFormatError);
+  EXPECT_THROW(readBlob(extendedStart + std::string(8, '\xff') + "abcd"), zim::ZimFileFormatError);
 }
 
 TEST(ClusterTest, read_write_empty)
