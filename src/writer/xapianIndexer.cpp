@@ -105,7 +105,9 @@ void XapianIndexer::indexingPrelude()
       writableDatabase.set_metadata("data", "fullPath");
       break;
   }
-  writableDatabase.set_metadata("language", language);
+  // Readers take an empty language as the mark of a database created before
+  // 2017, and then use the "Language" metadata of the ZIM archive instead.
+  writableDatabase.set_metadata("language", hasStemmer() ? language : "none");
   writableDatabase.set_metadata("stopwords", stopwords);
 }
 

@@ -47,12 +47,17 @@ namespace zim
       Xapian::Stem stemmer;
       Xapian::TermGenerator indexer;
       indexer.set_flags(Xapian::TermGenerator::FLAG_CJK_NGRAM);
-      try {
-        stemmer = Xapian::Stem(mp_indexer->stemmer_language);
-        indexer.set_stemmer(stemmer);
-        indexer.set_stemming_strategy(Xapian::TermGenerator::STEM_ALL);
-      } catch (...) {
-        // No stemming for language.
+      // With the "none" stemmer (empty language), STEM_ALL would index no
+      // term at all. Words are then indexed as they are, as for a language
+      // with no stemmer.
+      if (mp_indexer->hasStemmer()) {
+        try {
+          stemmer = Xapian::Stem(mp_indexer->stemmer_language);
+          indexer.set_stemmer(stemmer);
+          indexer.set_stemming_strategy(Xapian::TermGenerator::STEM_ALL);
+        } catch (...) {
+          // No stemming for language.
+        }
       }
       indexer.set_stopper(&mp_indexer->stopper);
       indexer.set_stopper_strategy(Xapian::TermGenerator::STOP_ALL);

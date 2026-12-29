@@ -65,7 +65,8 @@ namespace zim
         typedef std::vector<std::thread> ThreadList;
 
         CreatorData(const std::string& fname, bool verbose,
-                       bool withIndex, std::string language,
+                       bool withIndex, bool withTitleIndex,
+                       std::string language,
                        Compression compression,
                        size_t clusterSize);
         virtual ~CreatorData();
@@ -128,6 +129,7 @@ namespace zim
         Cluster *uncompCluster = nullptr;
 
         bool withIndex;
+        bool withTitleIndex;
         std::string indexingLanguage;
 
         std::vector<std::shared_ptr<DirentHandler>> m_direntHandlers;

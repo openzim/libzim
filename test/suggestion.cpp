@@ -35,6 +35,7 @@ namespace {
 
 using zim::unittests::TempZimArchive;
 using zim::unittests::TestItem;
+using zim::unittests::fulltextIndexing;
 using zim::unittests::getDataFilePath;
 
 std::vector<std::string> getSuggestedTitles(const zim::Archive archive, std::string query, int range) {
@@ -387,7 +388,7 @@ TEST(Suggestion, checkStopword) {
 TEST(Suggestion, checkRedirectionCollapse) {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Article Target");
@@ -416,7 +417,7 @@ TEST(Suggestion, checkRedirectionChain) {
    */
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item = std::make_shared<TestItem>("testPath", "text/html", "Article Target");
@@ -442,7 +443,7 @@ TEST(Suggestion, checkRedirectionChain) {
 TEST(Suggestion, diffArticleSameTitle) {
   TempZimArchive tza("testZim");
   zim::writer::Creator creator;
-  creator.configIndexing(true, "en");
+  creator.configIndexing(fulltextIndexing("en"));
   creator.startZimCreation(tza.getPath());
 
   auto item1 = std::make_shared<TestItem>("testPath1", "text/html", "Test Article");
@@ -664,7 +665,7 @@ public:
     : tza("testZim")
   {
     zim::writer::Creator creator;
-    creator.configIndexing(true, lang);
+    creator.configIndexing(fulltextIndexing(lang));
     creator.startZimCreation(tza.getPath());
 
     for ( const auto& pathAndTile : data ) {

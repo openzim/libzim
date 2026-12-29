@@ -49,6 +49,12 @@ class XapianIndexer
   void indexingPostlude();
   bool is_empty() { return empty; }
 
+  // False if the language selects the "none" stemmer of Xapian. Languages
+  // that Xapian does not know are not detected here (Xapian::Stem throws).
+  bool hasStemmer() const {
+    return !stemmer_language.empty() && stemmer_language != "none";
+  }
+
   void indexTitle(const std::string& path, const std::string& title, const std::string& targetPath = "");
 
  protected:
