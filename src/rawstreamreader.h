@@ -24,6 +24,8 @@
 #include "istreamreader.h"
 #include "reader.h"
 
+#include <zim/error.h>
+
 namespace zim
 {
 
@@ -47,6 +49,9 @@ public: // functions
 
   std::unique_ptr<const Reader> sub_reader(zsize_t nbytes) override
   {
+    if (!m_reader->can_read(m_readerPos, nbytes)) {
+      throw ZimFileFormatError("Error reading cluster. Blob goes past the end of the file.");
+    }
     auto reader = m_reader->sub_reader(m_readerPos, nbytes);
     m_readerPos += nbytes;
     return reader;
